@@ -43,6 +43,9 @@
         </div>
         <div class="header-actions">
           <span class="meta-stamp" id="last-updated">Loading latest jobs…</span>
+          <button type="button" class="btn btn-primary" id="open-ats-btn">
+            ATS Resume
+          </button>
           <button type="button" class="btn" id="open-prefs-btn">
             Preferences &amp; CV
           </button>
@@ -252,6 +255,90 @@
       </form>
     </aside>
 
+    <!-- ATS Resume Upload & Auto-Fix Studio Modal -->
+    <div id="ats-backdrop" class="drawer-backdrop" hidden></div>
+    <section id="ats-modal" class="ats-modal" aria-label="ATS Resume Upload and Auto-Fix Studio" hidden>
+      <div class="drawer-header">
+        <div>
+          <h2>ATS Resume Studio</h2>
+          <p class="drawer-subtitle">
+            Upload your PDF / Word (.docx) / TXT resume to audit, auto-fix to ATS format, and download
+          </p>
+        </div>
+        <button type="button" class="btn btn-ghost" id="close-ats-btn" aria-label="Close ATS Studio">✕</button>
+      </div>
+
+      <div class="ats-body">
+        <div id="ats-target-banner" class="ats-target-banner" hidden></div>
+
+        <label for="ats-file-input" id="ats-dropzone" class="ats-dropzone">
+          <input
+            type="file"
+            id="ats-file-input"
+            accept=".pdf,.docx,.txt,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain"
+            hidden
+          />
+          <strong id="ats-dropzone-title">Drop your resume here or click to upload (.pdf, .docx, .txt)</strong>
+          <span class="helper-text" id="ats-dropzone-sub">
+            Parsed 100% locally in your browser — auto-saves to Elvi's private CV matcher and checks ATS readiness.
+          </span>
+        </label>
+
+        <div id="ats-status" class="live-status" hidden></div>
+
+        <div class="ats-grid">
+          <div class="ats-col">
+            <div class="ats-col-head">
+              <h3>1. Original / Extracted Resume</h3>
+              <span class="score-badge score-low" id="ats-score-before">0/100 ATS</span>
+            </div>
+            <textarea
+              id="ats-source-text"
+              class="notes-input ats-editor"
+              placeholder="Upload a .pdf / .docx / .txt resume above or paste your CV text here…"
+            ></textarea>
+            <div id="ats-checklist" class="ats-checklist"></div>
+          </div>
+
+          <div class="ats-col">
+            <div class="ats-col-head">
+              <h3>2. ATS-Friendly Fixed Resume</h3>
+              <span class="score-badge score-high" id="ats-score-after">Ready</span>
+            </div>
+            <div class="ats-action-bar">
+              <button type="button" class="btn btn-primary" id="ats-autofix-btn">
+                Auto-Fix to ATS Format
+              </button>
+              <button type="button" class="btn" id="ats-ai-polish-btn" title="Optional free Gemini AI polish when GEMINI_API_KEY is set on Cloudflare">
+                AI Polish (Gemini)
+              </button>
+            </div>
+            <div id="ats-missing-skills" class="ats-missing-skills" hidden></div>
+            <textarea
+              id="ats-fixed-text"
+              class="notes-input ats-editor"
+              placeholder="Click 'Auto-Fix to ATS Format' to generate a clean, single-column ATS resume you can edit and download…"
+            ></textarea>
+            <div class="ats-export-bar">
+              <button type="button" class="btn btn-primary" id="ats-download-docx-btn">
+                Download ATS .docx
+              </button>
+              <button type="button" class="btn" id="ats-print-pdf-btn">
+                Save as ATS PDF
+              </button>
+              <button type="button" class="btn" id="ats-copy-btn">
+                Copy Text
+              </button>
+              <button type="button" class="btn btn-ghost" id="ats-use-cv-btn">
+                Save as My Active CV
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <script src="ats.js"></script>
     <script src="app.js"></script>
   </body>
 </html>

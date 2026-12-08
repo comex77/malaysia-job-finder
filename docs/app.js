@@ -619,17 +619,27 @@ function renderCvMatchSection(job) {
       <div class="detail-section">
         <div class="cv-match-card">
           <div class="cv-match-head">
-            <span class="cv-match-label">CV Keyword Matcher</span>
-            <button type="button" class="btn btn-sm" id="inline-open-cv-btn">Paste CV to compare</button>
+            <span class="cv-match-label">ATS Resume &amp; CV Keyword Matcher</span>
+            <button type="button" class="btn btn-sm btn-primary" id="inline-open-ats-btn">Upload &amp; Fix Resume</button>
           </div>
-          <p class="helper-text">Paste your resume once in <strong>Preferences &amp; CV</strong> (stays 100% private in your browser) to see matching &amp; missing keywords for every role.</p>
+          <p class="helper-text">Upload your PDF/Word resume in <strong>ATS Resume</strong> (100% private in this browser) to auto-fix it to ATS format and compare skills against every role.</p>
         </div>
       </div>
     `;
   }
 
   if (cvResult.pct === null) {
-    return "";
+    return `
+      <div class="detail-section">
+        <div class="cv-match-card">
+          <div class="cv-match-head">
+            <span class="cv-match-label">ATS Resume Studio</span>
+            <button type="button" class="btn btn-sm" id="inline-open-ats-btn">Tailor ATS Resume</button>
+          </div>
+          <p class="helper-text">Open <strong>ATS Resume</strong> to polish and export a clean single-column Word/PDF resume for this role.</p>
+        </div>
+      </div>
+    `;
   }
 
   const matchedHtml = cvResult.matched.length
@@ -655,7 +665,10 @@ function renderCvMatchSection(job) {
       <div class="cv-match-card">
         <div class="cv-match-head">
           <span class="cv-match-label">Private CV Keyword Match</span>
-          <span class="score-badge ${scoreClass(cvResult.pct)}">${cvResult.pct}% CV match</span>
+          <div style="display:flex;gap:6px;align-items:center;">
+            <span class="score-badge ${scoreClass(cvResult.pct)}">${cvResult.pct}% CV match</span>
+            <button type="button" class="btn btn-sm" id="inline-open-ats-btn">Tailor ATS CV</button>
+          </div>
         </div>
         ${matchedHtml}
         ${missingHtml}
@@ -843,9 +856,9 @@ function renderDetail(items, openMobileDrawer = false) {
     closeBtn.addEventListener("click", () => pane.classList.remove("mobile-open"));
   }
 
-  const inlineCvBtn = document.getElementById("inline-open-cv-btn");
-  if (inlineCvBtn) {
-    inlineCvBtn.addEventListener("click", openPrefsDrawer);
+  const inlineAtsBtn = document.getElementById("inline-open-ats-btn");
+  if (inlineAtsBtn) {
+    inlineAtsBtn.addEventListener("click", () => openAtsStudio(job));
   }
 
   pane.querySelectorAll("[data-set-status]").forEach((btn) => {
@@ -1162,6 +1175,225 @@ async function pullAndMergeFromCloud(silent = false) {
   }
 }
 
+/* ---------- ATS Resume Upload & Auto-Fix Studio ---------- */
+
+const atsState = {
+  targetJob: null,
+  selectedMissingSkills: new Set(),
+};
+
+function setAtsStatus(msg, isError = false) {
+  const el = document.getElementById("ats-status");
+  if (!el) return;
+  if (!msg) {
+    el.hidden = true;
+    el.textContent = "";
+    el.classList.remove("error");
+    return;
+  }
+  el.hidden = false;
+  el.textContent = msg;
+  el.classList.toggle("error", Boolean(isError));
+}
+
+function getTargetMissingSkills(sourceText) {
+  if (!atsState.targetJob || !sourceText || sourceText.trim().length < 20) return [];
+  const prevCv = state.cvText;
+  state.cvText = sourceText;
+  const res = analyzeCvMatch(atsState.targetJob);
+  state.cvText = prevCv;
+  return res?.missing || [];
+}
+
+function refreshAtsAudit() {
+  if (!window.ElviATS) return;
+  const sourceText = document.getElementById("ats-source-text").value;
+  const missing = getTargetMissingSkills(sourceText);
+  const audit = window.ElviATS.auditResumeAts(sourceText, missing);
+
+  const badge = document.getElementById("ats-score-before");
+  badge.textContent = `${audit.score}/100 ATS`;
+  badge.className = `score-badge ${scoreClass(audit.score)}`;
+
+  const listEl = document.getElementById("ats-checklist");
+  listEl.innerHTML = audit.checks
+    .map(
+      (c) => `
+      <div class="ats-check-item ${c.status}">
+        <div class="ats-check-title">${c.status === "pass" ? "✓" : c.status === "fail" ? "✕" : "!"} ${escapeHtml(c.title)}</div>
+        <div class="ats-check-detail">${escapeHtml(c.detail)}</div>
+      </div>
+    `
+    )
+    .join("");
+
+  const missingWrap = document.getElementById("ats-missing-skills");
+  if (atsState.targetJob && missing.length) {
+    missingWrap.hidden = false;
+    missingWrap.innerHTML = `
+      <div style="font-weight:600;margin-bottom:6px;">
+        Click any skill you actually have to include in CORE SKILLS for "${escapeHtml(atsState.targetJob.title)}":
+      </div>
+      <div class="card-meta">
+        ${missing
+          .map(
+            (sk) => `
+          <button type="button" class="ats-skill-btn ${atsState.selectedMissingSkills.has(sk) ? "selected" : ""}" data-ats-skill="${escapeHtml(sk)}">
+            ${atsState.selectedMissingSkills.has(sk) ? "✓ " : "+ "}${escapeHtml(sk)}
+          </button>
+        `
+          )
+          .join("")}
+      </div>
+    `;
+    missingWrap.querySelectorAll("[data-ats-skill]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const sk = btn.dataset.atsSkill;
+        if (atsState.selectedMissingSkills.has(sk)) atsState.selectedMissingSkills.delete(sk);
+        else atsState.selectedMissingSkills.add(sk);
+        refreshAtsAudit();
+        runLocalAtsAutoFix(true);
+      });
+    });
+  } else {
+    missingWrap.hidden = true;
+    missingWrap.innerHTML = "";
+  }
+}
+
+function refreshFixedAtsScore() {
+  if (!window.ElviATS) return;
+  const fixedText = document.getElementById("ats-fixed-text").value.trim();
+  const badge = document.getElementById("ats-score-after");
+  if (!fixedText) {
+    badge.textContent = "Ready";
+    badge.className = "score-badge score-low";
+    return;
+  }
+  const after = window.ElviATS.auditResumeAts(fixedText);
+  badge.textContent = `${after.score}/100 ATS`;
+  badge.className = `score-badge ${scoreClass(after.score)}`;
+}
+
+function runLocalAtsAutoFix(silent = false) {
+  if (!window.ElviATS) return;
+  const sourceText = document.getElementById("ats-source-text").value.trim();
+  if (sourceText.length < 20) {
+    if (!silent) setAtsStatus("Upload a resume file or paste your CV text first.", true);
+    return;
+  }
+  const fixed = window.ElviATS.autoFixResumeAts(sourceText, {
+    targetJobTitle: atsState.targetJob?.title || "",
+    addSkills: Array.from(atsState.selectedMissingSkills),
+  });
+  document.getElementById("ats-fixed-text").value = fixed.plainText;
+  refreshFixedAtsScore();
+  if (!silent) {
+    setAtsStatus(
+      "Auto-fixed to single-column ATS format (standard headings, upgraded action verbs, cleaned formatting). Review & edit before downloading!"
+    );
+  }
+}
+
+async function runAiAtsPolish() {
+  const sourceText = document.getElementById("ats-source-text").value.trim();
+  if (sourceText.length < 40) {
+    setAtsStatus("Upload or paste your resume text first before running AI Polish.", true);
+    return;
+  }
+
+  const btn = document.getElementById("ats-ai-polish-btn");
+  btn.disabled = true;
+  btn.textContent = "Polishing…";
+  setAtsStatus("Polishing resume with free Gemini AI (preserving factual accuracy)…");
+
+  try {
+    const resp = await fetch("/api/ats-fix", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        resumeText: sourceText,
+        targetJobTitle: atsState.targetJob?.title || "",
+        targetJobDescription: atsState.targetJob?.description || atsState.targetJob?.summary || "",
+      }),
+    });
+    const data = await resp.json();
+    if (data.available === false) {
+      setAtsStatus(data.message || "Add GEMINI_API_KEY in Cloudflare Worker secrets to enable AI Polish.", true);
+      return;
+    }
+    if (!resp.ok || !data.fixed_resume) {
+      throw new Error(data.error || `HTTP ${resp.status}`);
+    }
+    document.getElementById("ats-fixed-text").value = data.fixed_resume;
+    refreshFixedAtsScore();
+    const notes = (data.improvements || []).length ? ` Key upgrades: ${data.improvements.join(" · ")}` : "";
+    setAtsStatus(`AI Polish complete! Review every detail for accuracy before applying.${notes}`);
+  } catch (err) {
+    setAtsStatus(`AI Polish unavailable: ${err.message}. You can still use the instant built-in Auto-Fix!`, true);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "AI Polish (Gemini)";
+  }
+}
+
+async function handleAtsFileUpload(file) {
+  if (!file || !window.ElviATS) return;
+  setAtsStatus(`Reading "${file.name}" locally in your browser…`);
+  try {
+    const extracted = await window.ElviATS.extractResumeFromFile(file);
+    document.getElementById("ats-source-text").value = extracted;
+    state.cvText = extracted;
+    saveCvText();
+    renderAll();
+    refreshAtsAudit();
+    runLocalAtsAutoFix(true);
+    setAtsStatus(
+      `Loaded "${file.name}" (${extracted.split(/\s+/).length} words), saved to your private CV matcher, and generated an ATS-friendly draft!`
+    );
+  } catch (err) {
+    setAtsStatus(err.message || "Could not read that resume file.", true);
+  }
+}
+
+function openAtsStudio(targetJob = null) {
+  atsState.targetJob = targetJob || null;
+  atsState.selectedMissingSkills = new Set();
+
+  const banner = document.getElementById("ats-target-banner");
+  if (atsState.targetJob) {
+    banner.hidden = false;
+    banner.innerHTML = `
+      <span><strong>Tailoring for:</strong> ${escapeHtml(atsState.targetJob.title)} at ${escapeHtml(atsState.targetJob.company)}</span>
+      <button type="button" class="btn btn-sm" id="ats-clear-target-btn">General Mode</button>
+    `;
+    document.getElementById("ats-clear-target-btn").addEventListener("click", () => openAtsStudio(null));
+  } else {
+    banner.hidden = true;
+    banner.innerHTML = "";
+  }
+
+  const srcBox = document.getElementById("ats-source-text");
+  if (state.cvText && !srcBox.value.trim()) {
+    srcBox.value = state.cvText;
+  }
+
+  document.getElementById("ats-backdrop").hidden = false;
+  document.getElementById("ats-modal").hidden = false;
+  setAtsStatus("");
+  refreshAtsAudit();
+  if (srcBox.value.trim().length >= 30 && !document.getElementById("ats-fixed-text").value.trim()) {
+    runLocalAtsAutoFix(true);
+  } else {
+    refreshFixedAtsScore();
+  }
+}
+
+function closeAtsStudio() {
+  document.getElementById("ats-backdrop").hidden = true;
+  document.getElementById("ats-modal").hidden = true;
+}
+
 function wireEvents() {
   document.getElementById("live-search-form").addEventListener("submit", (e) => {
     e.preventDefault();
@@ -1294,6 +1526,92 @@ function wireEvents() {
     } finally {
       e.target.value = "";
     }
+  });
+
+  /* ATS Resume Studio events */
+  document.getElementById("open-ats-btn").addEventListener("click", () => openAtsStudio(null));
+  document.getElementById("close-ats-btn").addEventListener("click", closeAtsStudio);
+  document.getElementById("ats-backdrop").addEventListener("click", closeAtsStudio);
+
+  const dropzone = document.getElementById("ats-dropzone");
+  const fileInput = document.getElementById("ats-file-input");
+
+  fileInput.addEventListener("change", (e) => {
+    const file = e.target.files?.[0];
+    if (file) handleAtsFileUpload(file);
+    e.target.value = "";
+  });
+
+  dropzone.addEventListener("dragover", (e) => {
+    e.preventDefault();
+    dropzone.classList.add("dragover");
+  });
+  dropzone.addEventListener("dragleave", () => dropzone.classList.remove("dragover"));
+  dropzone.addEventListener("drop", (e) => {
+    e.preventDefault();
+    dropzone.classList.remove("dragover");
+    const file = e.dataTransfer?.files?.[0];
+    if (file) handleAtsFileUpload(file);
+  });
+
+  document.getElementById("ats-source-text").addEventListener("input", refreshAtsAudit);
+  document.getElementById("ats-fixed-text").addEventListener("input", refreshFixedAtsScore);
+  document.getElementById("ats-autofix-btn").addEventListener("click", () => runLocalAtsAutoFix(false));
+  document.getElementById("ats-ai-polish-btn").addEventListener("click", runAiAtsPolish);
+
+  document.getElementById("ats-download-docx-btn").addEventListener("click", () => {
+    const text = document.getElementById("ats-fixed-text").value.trim();
+    if (!text) {
+      setAtsStatus("Click 'Auto-Fix to ATS Format' first to generate your resume.", true);
+      return;
+    }
+    const bytes = window.ElviATS.buildAtsDocxBytes(text);
+    const blob = new Blob([bytes], {
+      type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `Elvi-ATS-Resume-${todayIsoDate()}.docx`;
+    a.click();
+    URL.revokeObjectURL(url);
+    setAtsStatus("Downloaded clean single-column ATS Word (.docx) resume!");
+  });
+
+  document.getElementById("ats-print-pdf-btn").addEventListener("click", () => {
+    const text = document.getElementById("ats-fixed-text").value.trim();
+    if (!text) {
+      setAtsStatus("Click 'Auto-Fix to ATS Format' first to generate your resume.", true);
+      return;
+    }
+    const win = window.open("", "_blank");
+    if (!win) {
+      setAtsStatus("Pop-up blocked — allow pop-ups or download as .docx instead.", true);
+      return;
+    }
+    win.document.open();
+    win.document.write(window.ElviATS.buildAtsPrintHtml(text));
+    win.document.close();
+  });
+
+  document.getElementById("ats-copy-btn").addEventListener("click", async () => {
+    const text = document.getElementById("ats-fixed-text").value.trim();
+    if (!text) return;
+    try {
+      await navigator.clipboard.writeText(text);
+      setAtsStatus("Copied ATS resume text to clipboard.");
+    } catch {
+      setAtsStatus("Select and copy from the text box manually.", true);
+    }
+  });
+
+  document.getElementById("ats-use-cv-btn").addEventListener("click", () => {
+    const text = document.getElementById("ats-fixed-text").value.trim() || document.getElementById("ats-source-text").value.trim();
+    if (!text) return;
+    state.cvText = text;
+    saveCvText();
+    renderAll();
+    setAtsStatus("Saved as your active CV for all job keyword matches!");
   });
 }
 

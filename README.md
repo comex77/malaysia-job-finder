@@ -61,8 +61,8 @@ Edit [`config.yaml`](config.yaml) anytime:
    - In Gmail, create a filter that applies the label **`JobAlerts`** to those alert emails (and optionally skips the Inbox to keep email tidy).
    - Create a Google **App Password** (Google Account → Security → 2-Step Verification → App passwords).
    - Add **`GMAIL_ADDRESS`** and **`GMAIL_APP_PASSWORD`** under GitHub **Settings → Secrets and variables → Actions** — every 4 hours, GitHub Actions will automatically import those listings into the web app!
-2. **Free AI Match Summaries (Gemini Flash Free Tier)**
-   - Get a free key from Google AI Studio and save it as `GEMINI_API_KEY` in GitHub Actions Secrets.
+2. **Free AI Match Summaries & AI Resume Polish (Gemini Flash Free Tier)**
+   - Get a free key from Google AI Studio and save it as `GEMINI_API_KEY` in GitHub Actions Secrets (for AI job summaries) and/or Cloudflare Worker **Settings → Variables and Secrets** (to unlock **AI Polish** inside the **ATS Resume Studio** — the built-in local **Auto-Fix** works at RM 0 even without a key).
 3. **Optional Phone ↔ Laptop Tracker Sync (Cloudflare KV Free Tier)**
    - In the Cloudflare Dashboard → **Storage & Databases → KV** → **Create a namespace** (e.g. `malaysia-job-finder-tracker`).
    - Open your Worker **`malaysia-job-finder`** → **Settings → Bindings → Add → KV namespace** with Variable name **`TRACKER_KV`**.

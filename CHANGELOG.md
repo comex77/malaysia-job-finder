@@ -5,6 +5,20 @@ Every update pushed to GitHub is logged here chronologically.
 
 ---
 
+## [1.5.0] — 2026-12-08
+
+### Added
+- **ATS Resume Upload & Auto-Fix Studio** (`docs/ats.js`, `docs/index.html`, `docs/styles.css`, `docs/app.js`):
+  - Drag-and-drop or upload **`.pdf`**, **`.docx`**, or **`.txt`** resumes parsed 100% locally in the browser and automatically saved to Elvi's private CV keyword matcher.
+  - Instant **ATS Health Score (0–100)** + actionable audit checklist (contact details, standard ATS headings, action verbs vs passive openers, quantifiable metrics, formatting cleanliness, bullet structure, and target-job keyword gaps).
+  - One-click **Auto-Fix to ATS Format** (offline, RM 0): strips emojis/icons, normalizes headings (`PROFESSIONAL SUMMARY`, `CORE SKILLS`, `WORK EXPERIENCE`, `EDUCATION`), upgrades passive openers (`Responsible for managing…` → `Managed…`), and lets Elvi click truthful missing keywords from any selected job to add to `CORE SKILLS`.
+  - **Tailor ATS CV** button right inside every job detail card.
+  - Export clean single-column ATS resumes as **Word (`.docx`)**, **A4 Print / Save as ATS PDF**, or **Copy Text**.
+- **Optional Free AI Polish Endpoint** (`functions/api/ats-fix.js`, routed at `/api/ats-fix` in `worker.js`):
+  - Uses free-tier Gemini Flash when `GEMINI_API_KEY` is configured in Cloudflare Worker secrets, while gracefully falling back to the built-in local Auto-Fix when unset.
+
+---
+
 ## [1.4.0] — 2026-12-08
 
 ### Added

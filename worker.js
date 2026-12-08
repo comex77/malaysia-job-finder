@@ -1,6 +1,7 @@
 import { onRequestGet as searchHandler } from "./functions/api/search.js";
 import { onRequestGet as jobDetailHandler } from "./functions/api/job-detail.js";
 import { handleTrackerRequest } from "./functions/api/tracker.js";
+import { handleAtsFixRequest } from "./functions/api/ats-fix.js";
 
 export default {
   async fetch(request, env, ctx) {
@@ -21,6 +22,10 @@ export default {
 
     if (url.pathname === "/api/tracker") {
       return handleTrackerRequest(request, env);
+    }
+
+    if (url.pathname === "/api/ats-fix") {
+      return handleAtsFixRequest(request, env);
     }
 
     if (env.ASSETS) {
