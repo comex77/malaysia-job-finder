@@ -74,3 +74,7 @@ Edit [`config.yaml`](config.yaml) anytime:
 ```bash
 python -m unittest discover -s tests -v
 ```
+
+## Changelog
+
+See [CHANGELOG.md](CHANGELOG.md) for a full history of features and updates.
