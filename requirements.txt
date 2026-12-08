@@ -1,0 +1,5 @@
+# Core dependencies (all free / open-source)
+python-jobspy>=1.1.75
+PyYAML>=6.0.1
+requests>=2.31.0
+beautifulsoup4>=4.12.3

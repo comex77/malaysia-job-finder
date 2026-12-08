@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Malaysia Job Finder — Personal Job Board & Tracker</title>
+    <meta
+      name="description"
+      content="Zero-cost personal Malaysia job aggregator pulling listings from LinkedIn, JobStreet, Hiredly, Indeed, and Google Jobs with built-in application tracking."
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Plus+Jakarta+Sans:wght@600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="header-inner">
+        <div class="brand">
+          <h1 id="app-title">Malaysia Job Finder</h1>
+          <p class="brand-subtitle" id="app-subtitle">
+            Curated roles from LinkedIn, JobStreet, Hiredly, Indeed &amp; Google Jobs
+          </p>
+        </div>
+        <div class="header-actions">
+          <span class="meta-stamp" id="last-updated">Loading latest jobs…</span>
+          <button type="button" class="btn" id="export-tracker-btn" title="Download saved statuses & notes as JSON">
+            Export Tracker
+          </button>
+          <label class="btn" for="import-tracker-input" title="Restore tracker JSON from another device">
+            Import Tracker
+            <input type="file" id="import-tracker-input" accept="application/json" hidden />
+          </label>
+        </div>
+      </div>
+    </header>
+
+    <main class="app-shell">
+      <section class="controls-panel" aria-label="Search and filter jobs">
+        <div class="controls-row">
+          <input
+            type="search"
+            id="search-input"
+            class="input-control"
+            placeholder="Search title, company, skill, or location (e.g. Petaling Jaya, hybrid, marketing)…"
+            aria-label="Search jobs"
+          />
+          <select id="source-filter" class="select-control" aria-label="Filter by source">
+            <option value="all">All sources</option>
+          </select>
+          <select id="workmode-filter" class="select-control" aria-label="Filter by work mode">
+            <option value="all">Any work mode</option>
+            <option value="remote">Remote</option>
+            <option value="hybrid">Hybrid</option>
+            <option value="on-site">On-site</option>
+            <option value="unspecified">Unspecified</option>
+          </select>
+          <select id="salary-filter" class="select-control" aria-label="Filter by salary">
+            <option value="all">Any salary</option>
+            <option value="listed">Salary listed only</option>
+            <option value="4000">RM 4,000+</option>
+            <option value="6000">RM 6,000+</option>
+            <option value="8000">RM 8,000+</option>
+            <option value="10000">RM 10,000+</option>
+          </select>
+          <select id="sort-select" class="select-control" aria-label="Sort jobs">
+            <option value="score">Sort: Best match</option>
+            <option value="recent">Sort: Most recent</option>
+            <option value="salary">Sort: Highest salary</option>
+          </select>
+        </div>
+
+        <div class="status-tabs">
+          <div class="tab-group" role="tablist" aria-label="Application status">
+            <button type="button" class="tab-btn active" data-status="active" id="tab-active">
+              Inbox <span class="tab-count" id="count-active">0</span>
+            </button>
+            <button type="button" class="tab-btn" data-status="saved" id="tab-saved">
+              Saved <span class="tab-count" id="count-saved">0</span>
+            </button>
+            <button type="button" class="tab-btn" data-status="applied" id="tab-applied">
+              Applied <span class="tab-count" id="count-applied">0</span>
+            </button>
+            <button type="button" class="tab-btn" data-status="interview" id="tab-interview">
+              Interview <span class="tab-count" id="count-interview">0</span>
+            </button>
+            <button type="button" class="tab-btn" data-status="hidden" id="tab-hidden">
+              Hidden <span class="tab-count" id="count-hidden">0</span>
+            </button>
+          </div>
+          <span class="result-summary" id="result-summary">0 jobs shown</span>
+        </div>
+      </section>
+
+      <section class="workspace" aria-label="Job listings and details">
+        <div id="job-list" class="job-list" role="list"></div>
+        <aside id="detail-pane" class="detail-pane" aria-label="Selected job details">
+          <div class="detail-empty">Select a job on the left to read details and track your application.</div>
+        </aside>
+      </section>
+    </main>
+
+    <script src="app.js"></script>
+  </body>
+</html>

@@ -1,0 +1,189 @@
+from __future__ import annotations
+
+import json
+from pathlib import Path
+import tempfile
+import unittest
+
+from src.config import AppConfig, ProfileConfig, load_config
+from src.models import Job, parse_salary_myr
+from src.notifier import deliver_notifications
+from src.scoring import filter_and_score_jobs
+from src.scrapers.gmail_alerts import extract_jobs_from_alert_html
+from src.scrapers.hiredly_scraper import parse_hiredly_html
+from src.scrapers.jobstreet_scraper import parse_jobstreet_api_payload
+from src.storage import JobStore, deduplicate_batch
+
+
+class PipelineTests(unittest.TestCase):
+    def test_optional_profile_defaults(self) -> None:
+        cfg = load_config("nonexistent-config.yaml")
+        self.assertEqual(cfg.delivery.provider, "none")
+        self.assertFalse(cfg.profile.has_preferences())
+
+    def test_salary_parsing_myr(self) -> None:
+        s_min, s_max, formatted = parse_salary_myr("RM 4,500 - RM 6,500")
+        self.assertEqual((s_min, s_max), (4500, 6500))
+        self.assertEqual(formatted, "RM 4,500 – RM 6,500/mo")
+
+        s_min2, s_max2, _ = parse_salary_myr("60,000 - 72,000 per annum")
+        self.assertEqual((s_min2, s_max2), (5000, 6000))
+
+    def test_dedup_merges_cross_board_listings(self) -> None:
+        j1 = Job(
+            title="Operations Executive",
+            company="Acme Malaysia Sdn Bhd",
+            location="Kuala Lumpur",
+            url="https://linkedin.com/jobs/view/123",
+            source="linkedin",
+            description="Short desc",
+        )
+        j2 = Job(
+            title="Operations Executive",
+            company="Acme",
+            location="Kuala Lumpur, Malaysia",
+            url="https://my.jobstreet.com/job/456",
+            source="jobstreet",
+            description="Much longer description with full responsibilities and hybrid work details.",
+            salary_text="4500 - 5500",
+        )
+        merged = deduplicate_batch([j1, j2])
+        self.assertEqual(len(merged), 1)
+        self.assertEqual(merged[0].salary_min, 4500)
+        self.assertEqual(len(merged[0].extra_sources), 1)
+        self.assertEqual(merged[0].extra_sources[0]["source"], "jobstreet")
+
+    def test_hiredly_parser_filters_irrelevant_boosted(self) -> None:
+        payload = {
+            "props": {
+                "pageProps": {
+                    "jobs": [
+                        {
+                            "title": "Electrical Engineer",
+                            "slug": "elec-eng",
+                            "boosted": True,
+                            "active": True,
+                            "expired": False,
+                            "salary": "3500 - 4000",
+                            "stateRegion": "Selangor",
+                            "gptSummary": "Power grid design",
+                            "company": {"name": "Grid Co"},
+                        },
+                        {
+                            "title": "Digital Marketing Executive",
+                            "slug": "digital-marketing-exec",
+                            "boosted": False,
+                            "active": True,
+                            "expired": False,
+                            "salary": "4200 - 5200",
+                            "stateRegion": "Kuala Lumpur",
+                            "jobType": "Full-Time",
+                            "activeAt": "2026-12-07T09:00:00+08:00",
+                            "gptSummary": "Hybrid role managing social campaigns.",
+                            "skills": ["SEO", "Meta Ads"],
+                            "company": {"name": "Bright Media Sdn Bhd"},
+                        },
+                    ]
+                }
+            }
+        }
+        html = f'<script id="__NEXT_DATA__" type="application/json">{json.dumps(payload)}</script>'
+        jobs = parse_hiredly_html(html, query="marketing")
+        self.assertEqual(len(jobs), 1)
+        self.assertEqual(jobs[0].title, "Digital Marketing Executive")
+        self.assertEqual(jobs[0].work_mode, "hybrid")
+        self.assertEqual(jobs[0].salary_min, 4200)
+
+    def test_jobstreet_api_parser(self) -> None:
+        payload = {
+            "data": [
+                {
+                    "id": "889900",
+                    "title": "Project Manager",
+                    "companyName": "KL Tech Sdn Bhd",
+                    "locations": [{"label": "Petaling Jaya, Selangor"}],
+                    "salaryLabel": "RM 7,000 – RM 9,000 per month",
+                    "teaser": "Lead agile delivery teams.",
+                    "bulletPoints": ["Hybrid work arrangement", "Medical coverage"],
+                    "workTypes": ["Full time"],
+                    "listingDate": "2026-12-06T12:00:00Z",
+                }
+            ]
+        }
+        jobs = parse_jobstreet_api_payload(payload, query="project manager")
+        self.assertEqual(len(jobs), 1)
+        self.assertEqual(jobs[0].url, "https://my.jobstreet.com/job/889900")
+        self.assertEqual(jobs[0].work_mode, "hybrid")
+        self.assertEqual(jobs[0].salary_max, 9000)
+
+    def test_gmail_alert_html_parser(self) -> None:
+        html = """
+        <html><body>
+          <a href="https://my.jobstreet.com/job/777111?tracking=abc">Senior Operations Executive</a>
+          <a href="https://www.linkedin.com/jobs/view/999222/?trk=email">Apply Now</a>
+          <a href="https://www.linkedin.com/jobs/view/999223/?trk=email">Regional Project Coordinator</a>
+        </body></html>
+        """
+        jobs = extract_jobs_from_alert_html(html, subject="JobStreet Alert")
+        self.assertEqual(len(jobs), 2)
+        self.assertEqual(jobs[0].source, "jobstreet_alert")
+        self.assertEqual(jobs[1].source, "linkedin_alert")
+
+    def test_scoring_and_storage_export(self) -> None:
+        cfg = AppConfig(
+            profile=ProfileConfig(
+                target_roles=["Project Manager"],
+                preferred_locations=["Kuala Lumpur"],
+                exclude_keywords=["intern"],
+                min_salary_myr=6000,
+            )
+        )
+        jobs = [
+            Job(
+                title="Project Manager Intern",
+                company="Skip Me",
+                location="Kuala Lumpur",
+                url="https://example.com/1",
+                source="linkedin",
+            ),
+            Job(
+                title="Senior Project Manager",
+                company="Great Co",
+                location="Kuala Lumpur",
+                url="https://example.com/2",
+                source="hiredly",
+                salary_text="7000 - 8500",
+                description="Hybrid work in KLCC",
+            ),
+        ]
+        scored = filter_and_score_jobs(jobs, cfg, skip_ai=True)
+        self.assertEqual(len(scored), 1)
+        self.assertGreaterEqual(scored[0].score, 85)
+        self.assertEqual(deliver_notifications(scored, cfg), 0)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            store = JobStore(Path(tmp) / "jobs.db")
+            new_c, upd_c = store.upsert_jobs(scored)
+            self.assertEqual((new_c, upd_c), (1, 0))
+            out_path = store.export_web_json(Path(tmp) / "jobs.json", cfg, {"hiredly": 1})
+            store.close()
+            exported = json.loads(out_path.read_text(encoding="utf-8"))
+            self.assertEqual(exported["meta"]["total_jobs"], 1)
+            self.assertEqual(exported["jobs"][0]["title"], "Senior Project Manager")
+
+    def test_location_filter_kl_and_selangor_only(self) -> None:
+        cfg = AppConfig()
+        cfg.search.allowed_locations = ["Kuala Lumpur", "Selangor"]
+        jobs = [
+            Job("Ops Exec", "Co A", "Kuala Lumpur, Malaysia", "https://ex.com/1", "linkedin"),
+            Job("Ops Exec", "Co B", "Petaling Jaya, Malaysia", "https://ex.com/2", "hiredly"),
+            Job("Ops Exec", "Co C", "George Town, Penang", "https://ex.com/3", "indeed"),
+            Job("Ops Exec", "Co D", "Johor Bahru, Johor", "https://ex.com/4", "indeed"),
+        ]
+        filtered = filter_and_score_jobs(jobs, cfg, skip_ai=True)
+        self.assertEqual(len(filtered), 2)
+        self.assertEqual({j.company for j in filtered}, {"Co A", "Co B"})
+
+
+if __name__ == "__main__":
+    unittest.main()

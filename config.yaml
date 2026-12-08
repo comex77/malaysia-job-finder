@@ -1,0 +1,87 @@
+# ==============================================================================
+# Malaysia Job Finder — Configuration (RM 0 / Free Edition)
+# ==============================================================================
+# Everything in `profile` is optional. Leave fields blank to browse broadly,
+# or fill them in later to get personalized match scores and highlights.
+
+search:
+  # Keywords / job titles to search across Malaysian portals
+  queries:
+    - "project manager"
+    - "operations executive"
+    - "marketing executive"
+
+  # Preferred location(s) passed to job boards
+  location: "Kuala Lumpur, Malaysia"
+  country: "Malaysia"
+
+  # Strict location filter — only keep jobs in these states/areas (case-insensitive).
+  # Common KL/Selangor cities (Petaling Jaya, Shah Alam, Subang Jaya, Puchong, Cyberjaya, etc.)
+  # are automatically matched under Kuala Lumpur / Selangor.
+  allowed_locations:
+    - "Kuala Lumpur"
+    - "Selangor"
+
+  # Only pull jobs posted within the last N hours (default: 72 hours / 3 days)
+  hours_old: 72
+
+  # Max results per query per source (keep reasonable to avoid rate limits)
+  results_per_source: 15
+
+sources:
+  # Active scrapers via python-jobspy (100% free, no API key needed)
+  linkedin: true
+  indeed: true
+  google_jobs: true
+  glassdoor: false
+
+  # Dedicated Malaysia job board scrapers
+  jobstreet: true
+  hiredly: true
+
+  # Optional: Zero-block Gmail Alert ingestion (for LinkedIn, JobStreet,
+  # MyFutureJobs, RiceBowl, Maukerja email alerts).
+  # Set enabled: true and add GMAIL_ADDRESS + GMAIL_APP_PASSWORD in GitHub Secrets.
+  gmail_alerts:
+    enabled: false
+    imap_host: "imap.gmail.com"
+    label: "JobAlerts"
+    max_emails: 30
+
+# Optional target profile — fill in whenever you're ready!
+# Even if left empty, jobs are still collected, deduplicated, and shown in the web UI.
+profile:
+  candidate_name: ""
+  target_roles: []          # e.g. ["Product Manager", "Business Analyst"]
+  preferred_locations:      # Boosts score when matched
+    - "Kuala Lumpur"
+    - "Selangor"
+  work_modes: []            # e.g. ["remote", "hybrid"]
+  must_have_keywords: []    # Strong score boost if found in title/description
+  nice_to_have_keywords: [] # Moderate score boost
+  exclude_keywords:         # Jobs containing these in the title are filtered out
+    - "internship"
+    - "intern "
+  exclude_companies: []     # e.g. ["Some Agency Sdn Bhd"]
+  min_salary_myr: null      # Optional monthly MYR minimum (e.g. 5000)
+  resume_summary: ""        # Optional short bio/skills pasted for AI scoring
+
+# Optional free AI scoring via Google AI Studio (Gemini Flash free tier).
+# Automatically skipped if GEMINI_API_KEY is not set — zero cost either way.
+ai_scoring:
+  enabled: true
+  provider: "gemini"
+  model: "gemini-2.5-flash"
+  max_jobs_per_run: 25
+  min_rule_score_for_ai: 40
+
+# Delivery / notifications — set to "none" for now.
+# Later you can switch to "telegram" or "email" without changing the pipeline.
+delivery:
+  provider: "none"          # "none" | "telegram" | "email"
+  min_score: 70
+
+storage:
+  sqlite_path: "data/jobs.db"
+  web_json_path: "docs/data/jobs.json"
+  retention_days: 30
