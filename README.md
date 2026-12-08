@@ -18,7 +18,7 @@ A zero-cost personal job aggregator and static web dashboard that pulls relevant
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
-pip install -r requirements.txt
+pip install -r src/requirements.txt
 
 # 1. Fetch & score jobs (generates docs/data/jobs.json)
 python -m src.main
