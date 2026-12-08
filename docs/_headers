@@ -1,0 +1,7 @@
+/data/jobs.json
+  Cache-Control: no-store, max-age=0
+  Content-Type: application/json; charset=utf-8
+
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin

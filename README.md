@@ -30,14 +30,22 @@ python -m http.server -d docs 8000
 
 ---
 
-## Deploy Free on GitHub Pages (2 Minutes)
+## Deploy Free on Cloudflare Pages (Recommended — RM 0)
 
-1. Open **Settings → Pages** in this repository:
-   - **Source**: `Deploy from a branch`
-   - **Branch**: `main` → folder `/docs` → **Save**.
-2. Go to **Actions → Daily Malaysia Job Finder → Run workflow** to trigger a manual refresh anytime.
-3. Bookmark your free GitHub Pages link (`https://comex77.github.io/malaysia-job-finder/`) on your wife's phone or laptop!
-4. Listings are strictly filtered to **Kuala Lumpur & Selangor** (configurable in `config.yaml`) and refresh automatically every morning at **8:00 AM MYT**.
+Cloudflare Pages gives you unlimited free bandwidth, supports **private** GitHub repos for free, and auto-redeploys every morning when GitHub Actions commits fresh jobs.
+
+1. Open the [Cloudflare Dashboard](https://dash.cloudflare.com/) → **Workers & Pages** → **Create** → **Pages** → **Connect to Git**.
+2. Select **`comex77/malaysia-job-finder`**.
+3. Use these build settings:
+   - **Production branch**: `main`
+   - **Framework preset**: `None`
+   - **Build command**: *(leave empty)*
+   - **Build output directory**: `docs`
+4. Click **Save and Deploy**.
+5. Your app will be live at `https://malaysia-job-finder.pages.dev` (or your custom domain) and will automatically refresh every morning at **8:00 AM MYT** when [daily-jobs.yml](.github/workflows/daily-jobs.yml) pushes updated listings to `docs/data/jobs.json`.
+   - `docs/_headers` is already included so Cloudflare never serves a stale cached copy of `data/jobs.json`.
+
+> **Tip:** Since Cloudflare Pages works with private repos on the free tier, you can switch this GitHub repo to **Private** anytime under **Settings → General → Danger Zone**.
 
 ---
 
