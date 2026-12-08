@@ -187,8 +187,44 @@ textarea {
 
 .controls-row {
   display: grid;
-  grid-template-columns: minmax(220px, 2fr) repeat(4, minmax(130px, 1fr));
+  grid-template-columns: minmax(280px, 2.4fr) repeat(4, minmax(120px, 1fr));
   gap: 10px;
+}
+
+.search-group {
+  display: flex;
+  gap: 8px;
+  min-width: 0;
+}
+
+.search-live-btn {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.search-live-btn:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+
+.live-status {
+  margin-top: 10px;
+  padding: 8px 12px;
+  border-radius: var(--radius-sm);
+  font-size: 0.83rem;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.live-status.error {
+  background: var(--warn-bg);
+  color: var(--warn-ink);
+}
+
+.tag-live {
+  background: #e6f4ea;
+  color: #13613c;
+  font-weight: 600;
 }
 
 .input-control,

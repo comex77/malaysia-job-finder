@@ -41,13 +41,18 @@
     <main class="app-shell">
       <section class="controls-panel" aria-label="Search and filter jobs">
         <div class="controls-row">
-          <input
-            type="search"
-            id="search-input"
-            class="input-control"
-            placeholder="Search title, company, skill, or location (e.g. Petaling Jaya, hybrid, marketing)…"
-            aria-label="Search jobs"
-          />
+          <form id="live-search-form" class="search-group">
+            <input
+              type="search"
+              id="search-input"
+              class="input-control"
+              placeholder="Search title, company, or skill — press Enter to search live in KL & Selangor…"
+              aria-label="Search jobs"
+            />
+            <button type="submit" id="live-search-btn" class="btn btn-primary search-live-btn">
+              Search Live
+            </button>
+          </form>
           <select id="source-filter" class="select-control" aria-label="Filter by source">
             <option value="all">All sources</option>
           </select>
@@ -72,6 +77,8 @@
             <option value="salary">Sort: Highest salary</option>
           </select>
         </div>
+
+        <div id="live-status" class="live-status" hidden></div>
 
         <div class="status-tabs">
           <div class="tab-group" role="tablist" aria-label="Application status">

@@ -1,9 +1,9 @@
-name: Daily Malaysia Job Finder
+name: Refresh Malaysia Job Finder
 
 on:
   schedule:
-    # 00:00 UTC = 08:00 AM Malaysia Time (MYT) every day
-    - cron: "0 0 * * *"
+    # Runs every 4 hours (8 AM, 12 PM, 4 PM, 8 PM, 12 AM, 4 AM MYT)
+    - cron: "0 */4 * * *"
   workflow_dispatch:
 
 permissions:

@@ -42,7 +42,9 @@ Cloudflare Pages gives you unlimited free bandwidth, supports **private** GitHub
    - **Build command**: *(leave empty)*
    - **Build output directory**: `docs`
 4. Click **Save and Deploy**.
-5. Your app will be live at `https://malaysia-job-finder.pages.dev` (or your custom domain) and will automatically refresh every morning at **8:00 AM MYT** when [daily-jobs.yml](.github/workflows/daily-jobs.yml) pushes updated listings to `docs/data/jobs.json`.
+5. Your app will be live at `https://malaysia-job-finder.pages.dev` (or your custom domain):
+   - **Live Search Anytime**: Type any job title and click **Search Live** (or press Enter) to pull fresh Kuala Lumpur & Selangor jobs on demand via the built-in Cloudflare Pages Function (`functions/api/search.js`, 5-minute edge cache, 100k free requests/day).
+   - **Automatic Background Refresh**: [daily-jobs.yml](.github/workflows/daily-jobs.yml) runs **every 4 hours** (8 AM, 12 PM, 4 PM, 8 PM, 12 AM, 4 AM MYT) and updates `docs/data/jobs.json`.
    - `docs/_headers` is already included so Cloudflare never serves a stale cached copy of `data/jobs.json`.
 
 > **Tip:** Since Cloudflare Pages works with private repos on the free tier, you can switch this GitHub repo to **Private** anytime under **Settings → General → Danger Zone**.

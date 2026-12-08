@@ -115,7 +115,7 @@ def parse_hiredly_html(html: str, query: str, limit: int = 15) -> list[Job]:
 
 
 def fetch_hiredly_jobs(config: AppConfig) -> list[Job]:
-    """Fetch live listings from Hiredly Malaysia (my.hiredly.com)."""
+    """Fetch live listings from Hiredly Malaysia (my.hiredly.com) for allowed states."""
     if not config.sources.hiredly:
         return []
 
@@ -123,15 +123,34 @@ def fetch_hiredly_jobs(config: AppConfig) -> list[Job]:
     session = requests.Session()
     session.headers.update(DEFAULT_HEADERS)
 
+    states = [
+        re.sub(r"[^a-z0-9]+", "-", loc.lower()).strip("-")
+        for loc in (config.search.allowed_locations or ["kuala-lumpur", "selangor"])
+        if loc.strip()
+    ]
+
     for query in config.search.queries:
-        url = f"{HIREDLY_BASE}/jobs?{urlencode({'keywords': query})}"
-        try:
-            resp = session.get(url, timeout=15)
-            resp.raise_for_status()
-            parsed = parse_hiredly_html(resp.text, query=query, limit=config.search.results_per_source)
-            collected.extend(parsed)
-            logger.info("[hiredly] Fetched %d jobs for '%s'", len(parsed), query)
-        except Exception as exc:
-            logger.warning("[hiredly] Skipped query '%s' due to error: %s", query, exc)
+        slug_query = re.sub(r"[^a-z0-9]+", "-", query.lower()).strip("-")
+        if not slug_query:
+            continue
+
+        query_total = 0
+        for state_slug in states:
+            url = f"{HIREDLY_BASE}/jobs/{state_slug}/{slug_query}-jobs"
+            try:
+                resp = session.get(url, timeout=15)
+                if resp.status_code != 200:
+                    continue
+                parsed = parse_hiredly_html(
+                    resp.text,
+                    query=query,
+                    limit=config.search.results_per_source,
+                )
+                collected.extend(parsed)
+                query_total += len(parsed)
+            except Exception as exc:
+                logger.warning("[hiredly] Skipped %s (%s) due to error: %s", query, state_slug, exc)
+
+        logger.info("[hiredly] Fetched %d jobs for '%s'", query_total, query)
 
     return collected

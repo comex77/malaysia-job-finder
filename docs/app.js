@@ -196,6 +196,7 @@ function renderList(jobs) {
         job.work_mode && job.work_mode !== "unspecified"
           ? `<span class="tag">${escapeHtml(job.work_mode)}</span>`
           : "";
+      const liveBadge = job.live ? `<span class="tag tag-live">Live</span>` : "";
 
       return `
         <button type="button" class="job-card ${selected}" data-job-id="${escapeHtml(job.id)}" role="listitem">
@@ -204,12 +205,13 @@ function renderList(jobs) {
               <div class="card-title">${escapeHtml(job.title)}</div>
               <div class="card-company">${escapeHtml(job.company)} · ${escapeHtml(job.location)}</div>
             </div>
-            <span class="score-badge ${scoreClass(job.score)}" title="Relevance score">
-              ${job.score}
+            <span class="score-badge ${scoreClass(job.score)}" title="Match score out of 100">
+              ${job.score} match
             </span>
           </div>
           <div class="card-meta">
             <span class="tag">${escapeHtml(formatSource(job.source))}</span>
+            ${liveBadge}
             ${salaryBadge}
             ${modeBadge}
             ${statusBadge}
@@ -393,7 +395,107 @@ function renderAll(openMobileDrawer = false) {
   renderDetail(filtered, openMobileDrawer);
 }
 
+function setLiveStatus(message, isError = false) {
+  const el = document.getElementById("live-status");
+  if (!el) return;
+  if (!message) {
+    el.hidden = true;
+    el.textContent = "";
+    el.classList.remove("error");
+    return;
+  }
+  el.hidden = false;
+  el.textContent = message;
+  el.classList.toggle("error", Boolean(isError));
+}
+
+function mergeLiveJobs(incoming) {
+  const byId = new Map(state.jobs.map((j) => [j.id, j]));
+  let added = 0;
+
+  for (const job of incoming) {
+    const existing = byId.get(job.id);
+    if (!existing) {
+      byId.set(job.id, job);
+      added += 1;
+    } else {
+      const merged = {
+        ...existing,
+        live: true,
+        salary_min: existing.salary_min ?? job.salary_min,
+        salary_max: existing.salary_max ?? job.salary_max,
+        salary_text: existing.salary_text || job.salary_text,
+        description:
+          (job.description || "").length > (existing.description || "").length
+            ? job.description
+            : existing.description,
+      };
+      byId.set(job.id, merged);
+    }
+  }
+
+  state.jobs = Array.from(byId.values());
+  return added;
+}
+
+async function runLiveSearch(query) {
+  const trimmed = (query || "").trim();
+  if (trimmed.length < 2) {
+    setLiveStatus("Enter a job title or keyword (at least 2 characters) to search live.", true);
+    return;
+  }
+
+  const btn = document.getElementById("live-search-btn");
+  btn.disabled = true;
+  btn.textContent = "Searching…";
+  setLiveStatus(`Searching live KL & Selangor jobs for "${trimmed}"…`);
+
+  try {
+    const resp = await fetch(`/api/search?q=${encodeURIComponent(trimmed)}`, { cache: "no-store" });
+    if (resp.status === 404) {
+      setLiveStatus(
+        "Live search runs automatically once deployed on Cloudflare Pages (or locally via `npx wrangler pages dev docs`).",
+        true
+      );
+      return;
+    }
+    const data = await resp.json();
+    if (!resp.ok) {
+      throw new Error(data.error || `HTTP ${resp.status}`);
+    }
+
+    const incoming = data.jobs || [];
+    const added = mergeLiveJobs(incoming);
+    populateSourceFilter();
+    state.search = trimmed;
+    document.getElementById("search-input").value = trimmed;
+    renderAll();
+
+    const breakdown = Object.entries(data.sources_status || {})
+      .filter(([, v]) => typeof v === "number" && v > 0)
+      .map(([k, v]) => `${formatSource(k)}: ${v}`)
+      .join(", ");
+
+    const cacheNote = data.cached ? " (cached <5m)" : "";
+    setLiveStatus(
+      `Live search for "${trimmed}" found ${incoming.length} KL & Selangor jobs (${added} new${
+        breakdown ? ` · ${breakdown}` : ""
+      })${cacheNote}.`
+    );
+  } catch (err) {
+    setLiveStatus(`Live search failed: ${err.message}`, true);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "Search Live";
+  }
+}
+
 function wireEvents() {
+  document.getElementById("live-search-form").addEventListener("submit", (e) => {
+    e.preventDefault();
+    runLiveSearch(document.getElementById("search-input").value);
+  });
+
   document.getElementById("search-input").addEventListener("input", (e) => {
     state.search = e.target.value;
     renderAll();
