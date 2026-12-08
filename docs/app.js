@@ -454,7 +454,7 @@ async function runLiveSearch(query) {
     const resp = await fetch(`/api/search?q=${encodeURIComponent(trimmed)}`, { cache: "no-store" });
     if (resp.status === 404) {
       setLiveStatus(
-        "Live search runs automatically once deployed on Cloudflare Pages (or locally via `npx wrangler pages dev docs`).",
+        "Live search runs automatically once deployed on Cloudflare (or locally via `npx wrangler dev`).",
         true
       );
       return;

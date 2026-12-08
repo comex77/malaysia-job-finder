@@ -30,24 +30,19 @@ python -m http.server -d docs 8000
 
 ---
 
-## Deploy Free on Cloudflare Pages (Recommended — RM 0)
+## Deploy Free on Cloudflare Workers & Static Assets (Recommended — RM 0)
 
-Cloudflare Pages gives you unlimited free bandwidth, supports **private** GitHub repos for free, and auto-redeploys every morning when GitHub Actions commits fresh jobs.
+Cloudflare Workers (with Static Assets) gives you unlimited free static asset bandwidth, 100k free live-search API requests/day, supports **private** GitHub repos for free, and auto-redeploys every time GitHub Actions updates `docs/data/jobs.json`.
 
-1. Open the [Cloudflare Dashboard](https://dash.cloudflare.com/) → **Workers & Pages** → **Create** → **Pages** → **Connect to Git**.
-2. Select **`comex77/malaysia-job-finder`**.
-3. Use these build settings:
-   - **Production branch**: `main`
-   - **Framework preset**: `None`
-   - **Build command**: *(leave empty)*
-   - **Build output directory**: `docs`
-4. Click **Save and Deploy**.
-5. Your app will be live at `https://malaysia-job-finder.pages.dev` (or your custom domain):
-   - **Live Search Anytime**: Type any job title and click **Search Live** (or press Enter) to pull fresh Kuala Lumpur & Selangor jobs on demand via the built-in Cloudflare Pages Function (`functions/api/search.js`, 5-minute edge cache, 100k free requests/day).
+1. Open the [Cloudflare Dashboard](https://dash.cloudflare.com/) → **Workers & Pages** → **Create** → **Import a repository**.
+2. Select **`comex77/malaysia-job-finder`** (`wrangler.jsonc` and `worker.js` are already configured in the repo).
+3. Keep the default deploy command (`npx wrangler deploy`) and click **Deploy**.
+4. Your app will be live on `*.workers.dev` (or your custom domain):
+   - **Live Search Anytime**: Type any job title and click **Search Live** (or press Enter) to pull fresh Kuala Lumpur & Selangor jobs on demand via `worker.js` → `/api/search` (5-minute edge cache).
    - **Automatic Background Refresh**: [daily-jobs.yml](.github/workflows/daily-jobs.yml) runs **every 4 hours** (8 AM, 12 PM, 4 PM, 8 PM, 12 AM, 4 AM MYT) and updates `docs/data/jobs.json`.
-   - `docs/_headers` is already included so Cloudflare never serves a stale cached copy of `data/jobs.json`.
+   - `docs/_headers` is included so Cloudflare never serves a stale cached copy of `data/jobs.json`.
 
-> **Tip:** Since Cloudflare Pages works with private repos on the free tier, you can switch this GitHub repo to **Private** anytime under **Settings → General → Danger Zone**.
+> **Tip:** Since Cloudflare deploys private repos on the free tier, you can switch this GitHub repo to **Private** anytime under **Settings → General → Danger Zone**.
 
 ---
 
