@@ -3,11 +3,18 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Malaysia Job Finder — Personal Job Board & Tracker</title>
+    <title>Malaysia Job Finder — Kuala Lumpur &amp; Selangor</title>
     <meta
       name="description"
-      content="Zero-cost personal Malaysia job aggregator pulling listings from LinkedIn, JobStreet, Hiredly, Indeed, and Google Jobs with built-in application tracking."
+      content="Zero-cost personal Malaysia job aggregator for Kuala Lumpur & Selangor with on-demand live search, red-flag detection, and cross-device tracking."
     />
+    <meta name="theme-color" content="#165b49" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="MY Jobs" />
+    <link rel="icon" type="image/svg+xml" href="icon.svg" />
+    <link rel="apple-touch-icon" href="icon.svg" />
+    <link rel="manifest" href="manifest.webmanifest" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -22,16 +29,19 @@
         <div class="brand">
           <h1 id="app-title">Malaysia Job Finder</h1>
           <p class="brand-subtitle" id="app-subtitle">
-            Curated roles from LinkedIn, JobStreet, Hiredly, Indeed &amp; Google Jobs
+            Kuala Lumpur &amp; Selangor · LinkedIn, Indeed MY, Hiredly &amp; JobStreet
           </p>
         </div>
         <div class="header-actions">
           <span class="meta-stamp" id="last-updated">Loading latest jobs…</span>
+          <button type="button" class="btn" id="open-prefs-btn">
+            Preferences &amp; Sync
+          </button>
           <button type="button" class="btn" id="export-tracker-btn" title="Download saved statuses & notes as JSON">
-            Export Tracker
+            Export
           </button>
           <label class="btn" for="import-tracker-input" title="Restore tracker JSON from another device">
-            Import Tracker
+            Import
             <input type="file" id="import-tracker-input" accept="application/json" hidden />
           </label>
         </div>
@@ -78,6 +88,7 @@
           </select>
         </div>
 
+        <div class="presets-row" id="presets-row" aria-label="Quick live search presets"></div>
         <div id="live-status" class="live-status" hidden></div>
 
         <div class="status-tabs">
@@ -98,7 +109,15 @@
               Hidden <span class="tab-count" id="count-hidden">0</span>
             </button>
           </div>
-          <span class="result-summary" id="result-summary">0 jobs shown</span>
+          <div class="tab-extras">
+            <button type="button" class="chip-toggle" id="new-only-btn" aria-pressed="false">
+              New only <span class="tab-count" id="count-new">0</span>
+            </button>
+            <button type="button" class="btn btn-ghost btn-sm" id="mark-seen-btn" title="Mark all current jobs as seen">
+              Mark all seen
+            </button>
+            <span class="result-summary" id="result-summary">0 jobs shown</span>
+          </div>
         </div>
       </section>
 
@@ -109,6 +128,103 @@
         </aside>
       </section>
     </main>
+
+    <!-- Slide-over Preferences & Sync Drawer -->
+    <div id="prefs-backdrop" class="drawer-backdrop" hidden></div>
+    <aside id="prefs-drawer" class="prefs-drawer" aria-label="Personal preferences and sync" hidden>
+      <div class="drawer-header">
+        <div>
+          <h2>Preferences &amp; Sync</h2>
+          <p class="drawer-subtitle">Customize filters &amp; match scoring right in your browser</p>
+        </div>
+        <button type="button" class="btn btn-ghost" id="close-prefs-btn" aria-label="Close preferences">✕</button>
+      </div>
+
+      <form id="prefs-form" class="drawer-body">
+        <div class="field-group">
+          <label for="pref-presets">Quick-search role buttons (comma-separated)</label>
+          <input
+            type="text"
+            id="pref-presets"
+            class="input-control"
+            placeholder="e.g. Project Manager, Operations Executive, HR Executive"
+          />
+        </div>
+
+        <div class="field-group">
+          <label for="pref-must-have">Must-have skills / keywords (boosts match score)</label>
+          <input
+            type="text"
+            id="pref-must-have"
+            class="input-control"
+            placeholder="e.g. Excel, Stakeholder, Agile, SAP"
+          />
+        </div>
+
+        <div class="field-group">
+          <label for="pref-exclude">Exclude keywords (hides matching jobs)</label>
+          <input
+            type="text"
+            id="pref-exclude"
+            class="input-control"
+            placeholder="e.g. Intern, Telemarketing, Night Shift"
+          />
+        </div>
+
+        <div class="field-group">
+          <label for="pref-min-salary">Target minimum monthly salary (RM)</label>
+          <input
+            type="number"
+            id="pref-min-salary"
+            class="input-control"
+            min="0"
+            step="500"
+            placeholder="e.g. 5000 (leave blank for any)"
+          />
+        </div>
+
+        <div class="field-group">
+          <span class="group-title">Malaysia Quick Filters</span>
+          <label class="checkbox-row">
+            <input type="checkbox" id="pref-hide-mandarin" />
+            <span>Hide Mandarin-required jobs</span>
+          </label>
+          <label class="checkbox-row">
+            <input type="checkbox" id="pref-hide-agency" />
+            <span>Hide recruitment agencies (Hays, Randstad, etc.)</span>
+          </label>
+          <label class="checkbox-row">
+            <input type="checkbox" id="pref-hide-contract" />
+            <span>Hide contract roles</span>
+          </label>
+        </div>
+
+        <div class="drawer-divider"></div>
+
+        <div class="field-group">
+          <span class="group-title">Phone ↔ Laptop Cloud Sync (Optional, RM 0)</span>
+          <p class="helper-text" id="kv-status-text">Checking Cloudflare KV status…</p>
+          <div class="sync-row">
+            <input
+              type="text"
+              id="pref-sync-code"
+              class="input-control"
+              placeholder="Private sync code (min 6 chars)"
+              autocomplete="off"
+            />
+            <button type="button" class="btn" id="sync-now-btn">Sync Now</button>
+          </div>
+          <p class="helper-text">
+            Use the same private code on both your phone and laptop to sync Saved, Applied, Notes &amp; Preferences.
+          </p>
+        </div>
+
+        <div class="drawer-footer">
+          <button type="button" class="btn btn-ghost" id="reset-prefs-btn">Reset Defaults</button>
+          <button type="submit" class="btn btn-primary">Save Preferences</button>
+        </div>
+      </form>
+    </aside>
 
     <script src="app.js"></script>
   </body>

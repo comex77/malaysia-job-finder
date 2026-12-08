@@ -85,6 +85,41 @@ def matches_allowed_locations(job: Job, allowed_locations: list[str]) -> bool:
     return False
 
 
+AGENCY_RE = re.compile(
+    r"\b(hays|robert walters|randstad|michael page|adecco|persolkelly|agensi pekerjaan|"
+    r"manpowergroup|recruit express|jac recruitment|kelly services|ambition malaysia|page personnel)\b",
+    re.I,
+)
+
+
+def detect_malaysia_red_flags(job: Job) -> list[str]:
+    """Detect common Malaysia job-listing cautions without needing an LLM API key."""
+    hay = f"{job.title} {job.description} {job.summary} {job.job_type}"
+    flags: list[str] = []
+
+    if re.search(
+        r"\b(mandarin[\s-]*(speaking|speaker|required|proficient|fluent)|fluent in mandarin|"
+        r"chinese[\s-]*speaking|must speak mandarin|able to (speak|read|write)[\w\s,/]*mandarin)\b",
+        hay,
+        re.I,
+    ):
+        flags.append("Mandarin required")
+    if re.search(r"\b(contract|fixed[\s-]*term|1[\s-]*year contract|12[\s-]*month)\b", f"{job.title} {job.job_type}", re.I):
+        flags.append("Contract role")
+    if re.search(
+        r"\b(6[\s-]*(working\s*)?days|5\.5[\s-]*days|alternate saturday|rotational shift|night shift|shift work)\b",
+        hay,
+        re.I,
+    ):
+        flags.append("6-day / shift work")
+    if re.search(r"\b(own transport|possess own vehicle|own car)\b", hay, re.I):
+        flags.append("Own transport required")
+    if AGENCY_RE.search(job.company or ""):
+        flags.append("Recruitment agency")
+
+    return flags
+
+
 def is_excluded(job: Job, profile: ProfileConfig) -> bool:
     """Return True if a job violates explicit title or company exclusions."""
     title_low = job.title.lower()
@@ -183,9 +218,13 @@ def score_job_rules(job: Job, profile: ProfileConfig) -> Job:
             score += 12
             reasons.append(f"Matches search '{job.query}'")
 
+    for flag in detect_malaysia_red_flags(job):
+        if flag not in red_flags:
+            red_flags.append(flag)
+
     job.score = max(0, min(100, score))
     job.match_reasons = reasons[:5]
-    job.red_flags = red_flags[:4]
+    job.red_flags = red_flags[:5]
     return job
 
 

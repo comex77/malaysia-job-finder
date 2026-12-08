@@ -1,0 +1,17 @@
+{
+  "name": "Malaysia Job Finder",
+  "short_name": "MY Jobs",
+  "description": "Personal Kuala Lumpur & Selangor job finder with live search and application tracking.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f6f4ef",
+  "theme_color": "#165b49",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

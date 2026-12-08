@@ -184,6 +184,27 @@ class PipelineTests(unittest.TestCase):
         self.assertEqual(len(filtered), 2)
         self.assertEqual({j.company for j in filtered}, {"Co A", "Co B"})
 
+    def test_malaysia_red_flags_detection(self) -> None:
+        cfg = AppConfig()
+        jobs = [
+            Job(
+                title="IT Project Manager (Mandarin Speaking) - 1 Year Contract",
+                company="Hays",
+                location="Petaling Jaya, Selangor",
+                url="https://ex.com/my1",
+                source="linkedin",
+                description="6 working days per week. Candidate must possess own transport.",
+            )
+        ]
+        scored = filter_and_score_jobs(jobs, cfg, skip_ai=True)
+        self.assertEqual(len(scored), 1)
+        flags = set(scored[0].red_flags)
+        self.assertIn("Mandarin required", flags)
+        self.assertIn("Contract role", flags)
+        self.assertIn("Recruitment agency", flags)
+        self.assertIn("6-day / shift work", flags)
+        self.assertIn("Own transport required", flags)
+
 
 if __name__ == "__main__":
     unittest.main()

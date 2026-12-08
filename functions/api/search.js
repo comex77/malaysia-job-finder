@@ -1,3 +1,5 @@
+import { detectMalaysiaRedFlags } from "./job-detail.js";
+
 /**
  * Cloudflare Pages Function: GET /api/search?q=<keyword>
  *
@@ -175,6 +177,12 @@ function scoreLiveJob(job, query) {
 
   job.score = Math.min(100, Math.max(0, score));
   job.match_reasons = reasons;
+  job.red_flags = detectMalaysiaRedFlags({
+    title: job.title,
+    company: job.company,
+    description: job.description || job.summary || "",
+    jobType: job.job_type || "",
+  });
   return job;
 }
 

@@ -63,6 +63,10 @@ Edit [`config.yaml`](config.yaml) anytime:
    - Set `sources.gmail_alerts.enabled: true` in `config.yaml` and add `GMAIL_ADDRESS` and `GMAIL_APP_PASSWORD` in GitHub **Settings → Secrets and variables → Actions**.
 2. **Free AI Match Summaries (Gemini Flash Free Tier)**
    - Get a free key from Google AI Studio and save it as `GEMINI_API_KEY` in GitHub Actions Secrets.
+3. **Optional Phone ↔ Laptop Tracker Sync (Cloudflare KV Free Tier)**
+   - In the Cloudflare Dashboard → **Storage & Databases → KV** → **Create a namespace** (e.g. `malaysia-job-finder-tracker`).
+   - Open your Worker **`malaysia-job-finder`** → **Settings → Bindings → Add → KV namespace** with Variable name **`TRACKER_KV`**.
+   - In the web app, open **Preferences & Sync**, type any private sync code (min 6 chars), and click **Sync Now** on both devices.
 
 ---
 
