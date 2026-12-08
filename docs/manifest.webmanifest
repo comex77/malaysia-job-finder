@@ -1,16 +1,22 @@
 {
-  "name": "Malaysia Job Finder",
-  "short_name": "MY Jobs",
-  "description": "Personal Kuala Lumpur & Selangor job finder with live search and application tracking.",
+  "name": "Elvi Job Finder",
+  "short_name": "Elvi Jobs",
+  "description": "Elvi's personal Kuala Lumpur & Selangor job finder with live search, CV keyword matching, and application tracking.",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#f6f4ef",
   "theme_color": "#165b49",
   "icons": [
     {
-      "src": "icon.svg",
-      "sizes": "any",
-      "type": "image/svg+xml",
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
       "purpose": "any maskable"
     }
   ]

@@ -74,7 +74,12 @@ def matches_allowed_locations(job: Job, allowed_locations: list[str]) -> bool:
     if not allowed_locations:
         return True
 
-    loc_low = (job.location or "").lower()
+    loc_low = (job.location or "").strip().lower()
+    # User-subscribed email alerts that omit a city default to "Malaysia" — keep them,
+    # while still dropping any alert explicitly located in another state (e.g. Penang, Johor).
+    if job.query == "email_alert" and loc_low == "malaysia":
+        return True
+
     for allowed in allowed_locations:
         key = allowed.strip().lower()
         if not key:

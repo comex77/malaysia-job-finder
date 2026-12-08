@@ -3,17 +3,17 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Malaysia Job Finder — Kuala Lumpur &amp; Selangor</title>
+    <title>Elvi Job Finder — Kuala Lumpur &amp; Selangor</title>
     <meta
       name="description"
-      content="Zero-cost personal Malaysia job aggregator for Kuala Lumpur & Selangor with on-demand live search, red-flag detection, and cross-device tracking."
+      content="Elvi's personal Malaysia job finder for Kuala Lumpur & Selangor with live search, CV keyword matcher, red-flag detection, and application tracking."
     />
     <meta name="theme-color" content="#165b49" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-    <meta name="apple-mobile-web-app-title" content="MY Jobs" />
-    <link rel="icon" type="image/svg+xml" href="icon.svg" />
-    <link rel="apple-touch-icon" href="icon.svg" />
+    <meta name="apple-mobile-web-app-title" content="Elvi Jobs" />
+    <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png" />
+    <link rel="apple-touch-icon" sizes="512x512" href="icon-512.png" />
     <link rel="manifest" href="manifest.webmanifest" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -26,22 +26,34 @@
   <body>
     <header class="site-header">
       <div class="header-inner">
-        <div class="brand">
-          <h1 id="app-title">Malaysia Job Finder</h1>
-          <p class="brand-subtitle" id="app-subtitle">
-            Kuala Lumpur &amp; Selangor · LinkedIn, Indeed MY, Hiredly &amp; JobStreet
-          </p>
+        <div class="brand-wrap">
+          <img
+            src="icon-192.png"
+            alt="Elvi Job Finder icon"
+            class="brand-avatar"
+            width="42"
+            height="42"
+          />
+          <div class="brand">
+            <h1 id="app-title">Elvi Job Finder</h1>
+            <p class="brand-subtitle" id="app-subtitle">
+              Kuala Lumpur &amp; Selangor · LinkedIn, Indeed MY, Hiredly, JobStreet &amp; Alerts
+            </p>
+          </div>
         </div>
         <div class="header-actions">
           <span class="meta-stamp" id="last-updated">Loading latest jobs…</span>
           <button type="button" class="btn" id="open-prefs-btn">
-            Preferences &amp; Sync
+            Preferences &amp; CV
           </button>
-          <button type="button" class="btn" id="export-tracker-btn" title="Download saved statuses & notes as JSON">
-            Export
+          <button type="button" class="btn" id="export-csv-btn" title="Download tracked applications as Excel/CSV">
+            Export CSV
           </button>
-          <label class="btn" for="import-tracker-input" title="Restore tracker JSON from another device">
-            Import
+          <button type="button" class="btn" id="export-tracker-btn" title="Backup statuses & notes as JSON">
+            Backup
+          </button>
+          <label class="btn" for="import-tracker-input" title="Restore backup JSON from another device">
+            Restore
             <input type="file" id="import-tracker-input" accept="application/json" hidden />
           </label>
         </div>
@@ -129,18 +141,32 @@
       </section>
     </main>
 
-    <!-- Slide-over Preferences & Sync Drawer -->
+    <!-- Slide-over Preferences, Private CV Matcher & Sync Drawer -->
     <div id="prefs-backdrop" class="drawer-backdrop" hidden></div>
-    <aside id="prefs-drawer" class="prefs-drawer" aria-label="Personal preferences and sync" hidden>
+    <aside id="prefs-drawer" class="prefs-drawer" aria-label="Personal preferences, CV matcher, and sync" hidden>
       <div class="drawer-header">
         <div>
-          <h2>Preferences &amp; Sync</h2>
-          <p class="drawer-subtitle">Customize filters &amp; match scoring right in your browser</p>
+          <h2>Preferences &amp; CV Matcher</h2>
+          <p class="drawer-subtitle">Customize filters, match your CV privately &amp; sync devices</p>
         </div>
         <button type="button" class="btn btn-ghost" id="close-prefs-btn" aria-label="Close preferences">✕</button>
       </div>
 
       <form id="prefs-form" class="drawer-body">
+        <div class="field-group">
+          <label for="pref-cv-text">My CV / Resume Text (Private Keyword Matcher)</label>
+          <textarea
+            id="pref-cv-text"
+            class="notes-input cv-textarea"
+            placeholder="Paste your resume text or key skills here — every job will highlight which skills match your CV and which keywords are missing."
+          ></textarea>
+          <p class="helper-text">
+            100% private — stored only in this browser and never uploaded to any server.
+          </p>
+        </div>
+
+        <div class="drawer-divider"></div>
+
         <div class="field-group">
           <label for="pref-presets">Quick-search role buttons (comma-separated)</label>
           <input
@@ -215,7 +241,7 @@
             <button type="button" class="btn" id="sync-now-btn">Sync Now</button>
           </div>
           <p class="helper-text">
-            Use the same private code on both your phone and laptop to sync Saved, Applied, Notes &amp; Preferences.
+            Use the same private code on both your phone and laptop to sync Saved, Applied, Dates &amp; Notes (your CV text stays local only).
           </p>
         </div>
 

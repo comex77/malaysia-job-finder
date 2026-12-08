@@ -119,15 +119,45 @@ class PipelineTests(unittest.TestCase):
     def test_gmail_alert_html_parser(self) -> None:
         html = """
         <html><body>
-          <a href="https://my.jobstreet.com/job/777111?tracking=abc">Senior Operations Executive</a>
-          <a href="https://www.linkedin.com/jobs/view/999222/?trk=email">Apply Now</a>
-          <a href="https://www.linkedin.com/jobs/view/999223/?trk=email">Regional Project Coordinator</a>
+          <table>
+            <tr><td>
+              <a href="https://my.jobstreet.com/job/777111?tracking=abc">Senior Operations Executive</a><br/>
+              <span>Sunway Group Sdn Bhd</span><br/>
+              <span>Petaling Jaya, Selangor</span><br/>
+              <span>RM 5,000 - RM 6,500 per month</span>
+            </td></tr>
+            <tr><td>
+              <a href="https://www.myfuturejobs.gov.my/jobs/554433">Admin &amp; HR Executive</a><br/>
+              <span>KL Wellness Hub</span><br/>
+              <span>Kuala Lumpur</span>
+            </td></tr>
+            <tr><td>
+              <a href="https://www.ricebowl.my/job/882211">Marketing Executive</a><br/>
+              <span>Penang Island Foods</span><br/>
+              <span>George Town, Penang</span>
+            </td></tr>
+            <tr><td>
+              <a href="https://www.linkedin.com/jobs/view/999222/?trk=email">Apply Now</a>
+            </td></tr>
+          </table>
         </body></html>
         """
-        jobs = extract_jobs_from_alert_html(html, subject="JobStreet Alert")
-        self.assertEqual(len(jobs), 2)
+        jobs = extract_jobs_from_alert_html(html, subject="Daily JobStreet Alert", date_str="2026-12-08")
+        self.assertEqual(len(jobs), 3)
         self.assertEqual(jobs[0].source, "jobstreet_alert")
-        self.assertEqual(jobs[1].source, "linkedin_alert")
+        self.assertEqual(jobs[0].company, "Sunway Group Sdn Bhd")
+        self.assertEqual(jobs[0].location, "Selangor, Malaysia")
+        self.assertEqual(jobs[0].salary_min, 5000)
+        self.assertEqual(jobs[1].source, "myfuturejobs_alert")
+        self.assertEqual(jobs[1].location, "Kuala Lumpur, Malaysia")
+        self.assertEqual(jobs[2].location, "Penang, Malaysia")
+
+        # Strict KL & Selangor filter keeps JobStreet (Selangor) + MyFutureJobs (KL) and drops Penang
+        cfg = AppConfig()
+        cfg.search.allowed_locations = ["Kuala Lumpur", "Selangor"]
+        filtered = filter_and_score_jobs(jobs, cfg, skip_ai=True)
+        self.assertEqual(len(filtered), 2)
+        self.assertEqual({j.source for j in filtered}, {"jobstreet_alert", "myfuturejobs_alert"})
 
     def test_scoring_and_storage_export(self) -> None:
         cfg = AppConfig(

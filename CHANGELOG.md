@@ -5,6 +5,24 @@ Every update pushed to GitHub is logged here chronologically.
 
 ---
 
+## [1.4.0] — 2026-12-08
+
+### Added
+- **Rebranded to "Elvi Job Finder"** with custom illustrated app icon (Malaysian woman in hijab searching for jobs on a laptop) as header avatar, favicon, and mobile PWA icons (`docs/icon-192.png`, `docs/icon-512.png`, `docs/manifest.webmanifest`).
+- **Private In-Browser CV Keyword Matcher** (`docs/index.html`, `docs/app.js`, `docs/styles.css`):
+  - Paste resume text once inside **Preferences & CV** (stored 100% locally in the browser, never uploaded) to view **CV match %**, matched skills, and missing keywords to consider adding on every job detail.
+- **Applied Date, Interview Date & Follow-Up Nudges** (`docs/app.js`, `docs/styles.css`):
+  - Auto-stamps `Applied date` when marking a role Applied, supports editable Applied & Interview date pickers, displays **`Interview: <date>`** badges, and surfaces a **`Follow up? (7d+)`** reminder when an application reaches 7+ days.
+- **One-Click Export CSV** (`docs/app.js`):
+  - Exports tracked jobs (`Saved`, `Applied`, `Interview`, dates, salary, match score, notes, links) cleanly for Excel / Google Sheets.
+- **Upgraded JobStreet, MyFutureJobs & RiceBowl Gmail Alerts Ingestion** (`src/scrapers/gmail_alerts.py`, `src/scoring.py`, `config.yaml`):
+  - Enabled `sources.gmail_alerts` by default (cleanly skips until `GMAIL_ADDRESS` & `GMAIL_APP_PASSWORD` secrets are added) with card-level extraction of company, KL/Selangor location, MYR salary, and email date, plus FastJobs support.
+
+### Removed
+- Removed placeholder `docs/icon.svg` in favor of the custom illustrated PNG icons.
+
+---
+
 ## [1.3.0] — 2026-12-08
 
 ### Added

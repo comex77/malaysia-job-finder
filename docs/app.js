@@ -1,6 +1,7 @@
 const STORAGE_KEY = "my_job_finder_tracker_v1";
 const PREFS_KEY = "my_job_finder_prefs_v1";
 const SEEN_KEY = "my_job_finder_seen_v1";
+const CV_KEY = "elvi_job_finder_cv_v1";
 
 const DEFAULT_PREFS = {
   presets: ["Project Manager", "Operations Executive", "Marketing Executive"],
@@ -26,17 +27,32 @@ const SOURCE_LABELS = {
   myfuturejobs_alert: "MyFutureJobs",
   ricebowl_alert: "RiceBowl",
   maukerja_alert: "Maukerja",
+  fastjobs_alert: "FastJobs",
   glints_alert: "Glints",
 };
 
 const AGENCY_RE =
   /\b(hays|robert walters|randstad|michael page|adecco|persolkelly|agensi pekerjaan|manpowergroup|recruit express|jac recruitment|kelly services|ambition malaysia|page personnel)\b/i;
 
+// Curated Malaysia cross-industry skills dictionary for private client-side CV keyword matching
+const CV_SKILL_LEXICON = [
+  "Project Management", "Stakeholder Management", "Agile", "Scrum", "Kanban", "Jira", "Trello", "Asana", "Notion",
+  "Microsoft Excel", "Excel", "Pivot Table", "VLOOKUP", "Power BI", "Tableau", "SQL", "Python", "Google Analytics", "GA4",
+  "Digital Marketing", "Social Media", "SEO", "SEM", "Meta Ads", "Google Ads", "TikTok", "Content Marketing", "Copywriting", "CRM", "HubSpot", "Salesforce", "Canva", "Adobe Photoshop", "Illustrator", "Figma",
+  "Operations", "Supply Chain", "Logistics", "Procurement", "Inventory Management", "Vendor Management", "SOP", "Process Improvement", "Lean", "Six Sigma", "ISO",
+  "Accounting", "Accounts Payable", "Accounts Receivable", "General Ledger", "Financial Reporting", "Budgeting", "Forecasting", "Audit", "Taxation", "SST", "LHDN", "Payroll", "EPF", "SOCSO", "SAP", "Oracle", "Xero", "SQL Accounting", "AutoCount", "QuickBooks",
+  "Human Resources", "Recruitment", "Talent Acquisition", "Onboarding", "Employee Relations", "Performance Management", "Compensation", "HRDF", "HRDC", "Training",
+  "Customer Service", "Client Management", "Account Management", "Business Development", "B2B Sales", "Negotiation", "Lead Generation", "Presentation", "Communication", "Leadership", "Team Management",
+  "Administration", "Tenancy", "Compliance", "Risk Management", "Contract Management", "Data Analysis", "Reporting", "Documentation", "Event Management", "E-Commerce", "Shopee", "Lazada",
+  "Bahasa Malaysia", "Bahasa Melayu", "English", "Mandarin", "PMP", "ACCA", "CPA", "MIA",
+];
+
 const state = {
   meta: {},
   jobs: [],
   tracker: loadJson(STORAGE_KEY, {}),
   prefs: { ...DEFAULT_PREFS, ...loadJson(PREFS_KEY, {}) },
+  cvText: loadLocalString(CV_KEY),
   seenIds: new Set(loadJson(SEEN_KEY, [])),
   hasSeenHistory: Array.isArray(loadJson(SEEN_KEY, null)),
   statusTab: "active",
@@ -62,6 +78,14 @@ function loadJson(key, fallback) {
   }
 }
 
+function loadLocalString(key) {
+  try {
+    return localStorage.getItem(key) || "";
+  } catch {
+    return "";
+  }
+}
+
 function saveTracker() {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(state.tracker));
   scheduleCloudPush();
@@ -72,11 +96,37 @@ function savePrefs() {
   scheduleCloudPush();
 }
 
+function saveCvText() {
+  // Strictly local to this browser — never sent to cloud KV
+  localStorage.setItem(CV_KEY, state.cvText || "");
+}
+
 function saveSeen() {
   state.hasSeenHistory = true;
-  // Keep latest 2,000 seen IDs to keep localStorage lightweight
   const arr = Array.from(state.seenIds).slice(-2000);
   localStorage.setItem(SEEN_KEY, JSON.stringify(arr));
+}
+
+function todayIsoDate() {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, "0");
+  const d = String(now.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
+function daysSinceIsoDate(isoDate) {
+  if (!isoDate) return null;
+  const parsed = new Date(`${isoDate}T00:00:00`);
+  if (Number.isNaN(parsed.getTime())) return null;
+  return Math.floor((Date.now() - parsed.getTime()) / (1000 * 60 * 60 * 24));
+}
+
+function formatShortDate(isoDate) {
+  if (!isoDate) return "";
+  const parsed = new Date(`${isoDate}T00:00:00`);
+  if (Number.isNaN(parsed.getTime())) return isoDate;
+  return parsed.toLocaleDateString("en-MY", { day: "numeric", month: "short" });
 }
 
 function isJobNew(job) {
@@ -100,12 +150,30 @@ function markAllCurrentSeen() {
 }
 
 function getJobTrack(jobId) {
-  return state.tracker[jobId] || { status: "new", note: "" };
+  return state.tracker[jobId] || { status: "new", note: "", appliedAt: "", interviewDate: "" };
 }
 
 function setJobStatus(jobId, status) {
   const prev = getJobTrack(jobId);
-  state.tracker[jobId] = { ...prev, status, updatedAt: new Date().toISOString() };
+  const appliedAt =
+    status === "applied" && !prev.appliedAt ? todayIsoDate() : prev.appliedAt || "";
+  state.tracker[jobId] = {
+    ...prev,
+    status,
+    appliedAt,
+    updatedAt: new Date().toISOString(),
+  };
+  saveTracker();
+  renderAll();
+}
+
+function setJobDateField(jobId, field, value) {
+  const prev = getJobTrack(jobId);
+  state.tracker[jobId] = {
+    ...prev,
+    [field]: value,
+    updatedAt: new Date().toISOString(),
+  };
   saveTracker();
   renderAll();
 }
@@ -129,6 +197,10 @@ function escapeHtml(str) {
     .replace(/'/g, "&#39;");
 }
 
+function escapeRegExp(str) {
+  return str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
 function scoreClass(score) {
   if (score >= 75) return "score-high";
   if (score >= 55) return "score-mid";
@@ -145,6 +217,64 @@ function formatRelativeDate(dateStr) {
   if (diffDays < 14) return `${diffDays}d ago`;
   return parsed.toLocaleDateString("en-MY", { day: "numeric", month: "short" });
 }
+
+/* ---------- Private In-Browser CV Keyword Matcher ---------- */
+
+function textContainsTerm(haystackLow, term) {
+  const clean = term.trim().toLowerCase();
+  if (!clean) return false;
+  if (clean.length <= 3) {
+    return new RegExp(`\\b${escapeRegExp(clean)}\\b`, "i").test(haystackLow);
+  }
+  return haystackLow.includes(clean);
+}
+
+function analyzeCvMatch(job) {
+  const cv = (state.cvText || "").trim();
+  if (cv.length < 20) return null;
+
+  const cvLow = cv.toLowerCase();
+  const jdText = `${job.title || ""} ${job.description || ""} ${job.summary || ""} ${(job.skills || []).join(" ")}`;
+  const jdLow = jdText.toLowerCase();
+
+  // Combine explicit job skill tags + matched lexicon skills from the job description
+  const candidates = new Map();
+  for (const sk of job.skills || []) {
+    const clean = String(sk || "").trim();
+    if (clean.length >= 2) candidates.set(clean.toLowerCase(), clean);
+  }
+  for (const term of CV_SKILL_LEXICON) {
+    if (textContainsTerm(jdLow, term)) {
+      candidates.set(term.toLowerCase(), term);
+    }
+  }
+  // Include user's must-have keywords if present in JD
+  for (const kw of state.prefs.mustHave || []) {
+    if (textContainsTerm(jdLow, kw)) {
+      candidates.set(kw.toLowerCase(), kw);
+    }
+  }
+
+  const allTerms = Array.from(candidates.values());
+  if (!allTerms.length) {
+    return { pct: null, matched: [], missing: [] };
+  }
+
+  const matched = [];
+  const missing = [];
+  for (const term of allTerms) {
+    if (textContainsTerm(cvLow, term)) {
+      matched.push(term);
+    } else {
+      missing.push(term);
+    }
+  }
+
+  const pct = Math.round((matched.length / allTerms.length) * 100);
+  return { pct, matched: matched.slice(0, 12), missing: missing.slice(0, 10) };
+}
+
+/* ---------- Malaysia Red Flags & Preferences Scoring ---------- */
 
 function detectClientRedFlags(job) {
   const existing = new Set(job.red_flags || []);
@@ -193,7 +323,6 @@ function evaluateJobWithPrefs(job) {
   const reasons = [...(job.match_reasons || [])];
   const flags = detectClientRedFlags(job);
 
-  // Must-have skill boosts
   if (prefs.mustHave && prefs.mustHave.length) {
     const hits = prefs.mustHave.filter((kw) => hay.includes(kw.toLowerCase()));
     if (hits.length) {
@@ -204,7 +333,6 @@ function evaluateJobWithPrefs(job) {
     }
   }
 
-  // Minimum salary check
   if (prefs.minSalary && (job.salary_max || job.salary_min)) {
     const top = job.salary_max || job.salary_min || 0;
     if (top >= prefs.minSalary) {
@@ -373,7 +501,7 @@ function renderList(items) {
     container.innerHTML = `
       <div class="empty-state">
         <p><strong>No matching jobs in this view.</strong></p>
-        <p>Try clearing filters, clicking <strong>Search Live</strong> for a new keyword, or adjusting <strong>Preferences</strong>.</p>
+        <p>Try clearing filters, clicking <strong>Search Live</strong> for a new keyword, or adjusting <strong>Preferences &amp; CV</strong>.</p>
       </div>
     `;
     return;
@@ -385,8 +513,20 @@ function renderList(items) {
       const selected = job.id === state.selectedId ? "selected" : "";
       const statusBadge =
         track.status && track.status !== "new"
-          ? `<span class="tag tag-status">${escapeHtml(track.status)}</span>`
+          ? `<span class="tag tag-status">${escapeHtml(track.status)}${
+              track.status === "applied" && track.appliedAt ? ` · ${escapeHtml(formatShortDate(track.appliedAt))}` : ""
+            }</span>`
           : "";
+
+      const appliedDays = track.status === "applied" ? daysSinceIsoDate(track.appliedAt) : null;
+      const followUpBadge =
+        appliedDays !== null && appliedDays >= 7
+          ? `<span class="tag tag-followup">Follow up? (${appliedDays}d)</span>`
+          : "";
+      const interviewBadge = track.interviewDate
+        ? `<span class="tag tag-interview">Interview: ${escapeHtml(formatShortDate(track.interviewDate))}</span>`
+        : "";
+
       const salaryBadge = job.salary_text
         ? `<span class="tag tag-salary">${escapeHtml(job.salary_text)}</span>`
         : "";
@@ -419,6 +559,8 @@ function renderList(items) {
             ${modeBadge}
             ${flagBadge}
             ${statusBadge}
+            ${followUpBadge}
+            ${interviewBadge}
             <span class="tag">${escapeHtml(formatRelativeDate(job.posted_at || job.first_seen_at))}</span>
           </div>
         </button>
@@ -461,13 +603,65 @@ async function maybeLoadFullLinkedInDetail(jobId) {
       }
     }
   } catch {
-    // Non-fatal: user can still click Open on LinkedIn
+    // Non-fatal: user can still open directly on LinkedIn
   } finally {
     if (state.detailLoadingId === jobId) {
       state.detailLoadingId = null;
     }
     renderAll();
   }
+}
+
+function renderCvMatchSection(job) {
+  const cvResult = analyzeCvMatch(job);
+  if (!cvResult) {
+    return `
+      <div class="detail-section">
+        <div class="cv-match-card">
+          <div class="cv-match-head">
+            <span class="cv-match-label">CV Keyword Matcher</span>
+            <button type="button" class="btn btn-sm" id="inline-open-cv-btn">Paste CV to compare</button>
+          </div>
+          <p class="helper-text">Paste your resume once in <strong>Preferences &amp; CV</strong> (stays 100% private in your browser) to see matching &amp; missing keywords for every role.</p>
+        </div>
+      </div>
+    `;
+  }
+
+  if (cvResult.pct === null) {
+    return "";
+  }
+
+  const matchedHtml = cvResult.matched.length
+    ? `
+      <div class="cv-group-label">Already on your CV (${cvResult.matched.length})</div>
+      <div class="card-meta">
+        ${cvResult.matched.map((k) => `<span class="tag cv-chip-hit">✓ ${escapeHtml(k)}</span>`).join("")}
+      </div>
+    `
+    : "";
+
+  const missingHtml = cvResult.missing.length
+    ? `
+      <div class="cv-group-label">Missing keywords to consider adding (${cvResult.missing.length})</div>
+      <div class="card-meta">
+        ${cvResult.missing.map((k) => `<span class="tag cv-chip-miss">+ ${escapeHtml(k)}</span>`).join("")}
+      </div>
+    `
+    : `<p class="helper-text" style="margin-top:6px;">Great fit — your CV already covers the detected keywords for this role!</p>`;
+
+  return `
+    <div class="detail-section">
+      <div class="cv-match-card">
+        <div class="cv-match-head">
+          <span class="cv-match-label">Private CV Keyword Match</span>
+          <span class="score-badge ${scoreClass(cvResult.pct)}">${cvResult.pct}% CV match</span>
+        </div>
+        ${matchedHtml}
+        ${missingHtml}
+      </div>
+    </div>
+  `;
 }
 
 function renderDetail(items, openMobileDrawer = false) {
@@ -484,6 +678,29 @@ function renderDetail(items, openMobileDrawer = false) {
   state.selectedId = job.id;
   const track = getJobTrack(job.id);
   const statuses = ["new", "saved", "applied", "interview", "hidden"];
+
+  const appliedDays = track.status === "applied" ? daysSinceIsoDate(track.appliedAt) : null;
+  const showDatesRow = track.status === "applied" || track.status === "interview" || track.appliedAt || track.interviewDate;
+
+  const datesHtml = showDatesRow
+    ? `
+      <div class="dates-row">
+        <label class="date-field">
+          <span>Applied date:</span>
+          <input type="date" id="applied-date-input" class="date-input" value="${escapeHtml(track.appliedAt || "")}" />
+        </label>
+        <label class="date-field">
+          <span>Interview date:</span>
+          <input type="date" id="interview-date-input" class="date-input" value="${escapeHtml(track.interviewDate || "")}" />
+        </label>
+        ${
+          appliedDays !== null && appliedDays >= 7
+            ? `<span class="tag tag-followup">Applied ${appliedDays} days ago — good time to follow up!</span>`
+            : ""
+        }
+      </div>
+    `
+    : "";
 
   const extraLinks = (job.extra_sources || [])
     .map(
@@ -572,6 +789,8 @@ function renderDetail(items, openMobileDrawer = false) {
         .join("")}
     </div>
 
+    ${datesHtml}
+
     <div class="detail-section">
       <div class="facts-grid">
         <div class="fact-box">
@@ -593,6 +812,7 @@ function renderDetail(items, openMobileDrawer = false) {
       </div>
     </div>
 
+    ${renderCvMatchSection(job)}
     ${reasonsHtml}
     ${redFlagsHtml}
     ${skillsHtml}
@@ -623,9 +843,26 @@ function renderDetail(items, openMobileDrawer = false) {
     closeBtn.addEventListener("click", () => pane.classList.remove("mobile-open"));
   }
 
+  const inlineCvBtn = document.getElementById("inline-open-cv-btn");
+  if (inlineCvBtn) {
+    inlineCvBtn.addEventListener("click", openPrefsDrawer);
+  }
+
   pane.querySelectorAll("[data-set-status]").forEach((btn) => {
     btn.addEventListener("click", () => setJobStatus(job.id, btn.dataset.setStatus));
   });
+
+  const appliedInput = document.getElementById("applied-date-input");
+  if (appliedInput) {
+    appliedInput.addEventListener("change", (e) => setJobDateField(job.id, "appliedAt", e.target.value));
+  }
+
+  const interviewInput = document.getElementById("interview-date-input");
+  if (interviewInput) {
+    interviewInput.addEventListener("change", (e) =>
+      setJobDateField(job.id, "interviewDate", e.target.value)
+    );
+  }
 
   const notesEl = document.getElementById("job-notes-input");
   if (notesEl) {
@@ -739,6 +976,75 @@ async function runLiveSearch(query) {
   }
 }
 
+/* ---------- Export CSV ---------- */
+
+function csvEscape(val) {
+  const s = String(val ?? "").replace(/\r?\n/g, " ");
+  if (/[",]/.test(s)) return `"${s.replace(/"/g, '""')}"`;
+  return s;
+}
+
+function exportTrackerCsv() {
+  const trackedJobs = state.jobs.filter((j) => {
+    const t = getJobTrack(j.id);
+    return t.status && t.status !== "new" && t.status !== "hidden";
+  });
+  const rowsToExport = trackedJobs.length ? trackedJobs : state.jobs;
+
+  const headers = [
+    "Title",
+    "Company",
+    "Location",
+    "Source",
+    "Status",
+    "Applied Date",
+    "Interview Date",
+    "Salary",
+    "Work Mode",
+    "Match Score",
+    "Notes",
+    "URL",
+  ];
+
+  const lines = [headers.join(",")];
+  for (const job of rowsToExport) {
+    const tr = getJobTrack(job.id);
+    const ev = evaluateJobWithPrefs(job);
+    lines.push(
+      [
+        job.title,
+        job.company,
+        job.location,
+        formatSource(job.source),
+        tr.status || "new",
+        tr.appliedAt || "",
+        tr.interviewDate || "",
+        job.salary_text || "",
+        job.work_mode || "",
+        ev.effectiveScore,
+        tr.note || "",
+        job.url,
+      ]
+        .map(csvEscape)
+        .join(",")
+    );
+  }
+
+  const blob = new Blob(["\uFEFF" + lines.join("\n")], { type: "text/csv;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `elvi-job-tracker-${todayIsoDate()}.csv`;
+  link.click();
+  URL.revokeObjectURL(url);
+
+  setLiveStatus(
+    trackedJobs.length
+      ? `Exported ${trackedJobs.length} tracked jobs (Saved/Applied/Interview) to CSV.`
+      : `Exported all ${rowsToExport.length} jobs to CSV.`
+  );
+}
+
 /* ---------- Preferences Drawer & Optional Cloudflare KV Sync ---------- */
 
 function parseCsvList(str) {
@@ -749,6 +1055,7 @@ function parseCsvList(str) {
 }
 
 function openPrefsDrawer() {
+  document.getElementById("pref-cv-text").value = state.cvText || "";
   document.getElementById("pref-presets").value = (state.prefs.presets || []).join(", ");
   document.getElementById("pref-must-have").value = (state.prefs.mustHave || []).join(", ");
   document.getElementById("pref-exclude").value = (state.prefs.exclude || []).join(", ");
@@ -835,7 +1142,6 @@ async function pullAndMergeFromCloud(silent = false) {
       return;
     }
     if (data.found) {
-      // Merge tracker keeping the latest updatedAt per job
       for (const [id, remote] of Object.entries(data.tracker || {})) {
         const local = state.tracker[id];
         if (!local || (remote.updatedAt || "") > (local.updatedAt || "")) {
@@ -915,6 +1221,9 @@ function wireEvents() {
   document.getElementById("prefs-form").addEventListener("submit", (e) => {
     e.preventDefault();
     const minSalRaw = document.getElementById("pref-min-salary").value.trim();
+    state.cvText = document.getElementById("pref-cv-text").value.trim();
+    saveCvText();
+
     state.prefs = {
       presets: parseCsvList(document.getElementById("pref-presets").value),
       mustHave: parseCsvList(document.getElementById("pref-must-have").value),
@@ -929,7 +1238,7 @@ function wireEvents() {
     renderPresets();
     renderAll();
     closePrefsDrawer();
-    setLiveStatus("Preferences saved and applied.");
+    setLiveStatus("Preferences & private CV saved.");
   });
 
   document.getElementById("reset-prefs-btn").addEventListener("click", () => {
@@ -946,6 +1255,8 @@ function wireEvents() {
     pullAndMergeFromCloud(false);
   });
 
+  document.getElementById("export-csv-btn").addEventListener("click", exportTrackerCsv);
+
   document.getElementById("export-tracker-btn").addEventListener("click", () => {
     const blob = new Blob(
       [JSON.stringify({ tracker: state.tracker, prefs: state.prefs }, null, 2)],
@@ -954,7 +1265,7 @@ function wireEvents() {
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    link.download = `job-tracker-${new Date().toISOString().slice(0, 10)}.json`;
+    link.download = `elvi-job-backup-${todayIsoDate()}.json`;
     link.click();
     URL.revokeObjectURL(url);
   });
@@ -979,7 +1290,7 @@ function wireEvents() {
         renderAll();
       }
     } catch {
-      alert("Invalid tracker JSON file.");
+      alert("Invalid backup JSON file.");
     } finally {
       e.target.value = "";
     }
@@ -1001,9 +1312,7 @@ async function init() {
       );
     }
 
-    if (state.meta.candidate_name) {
-      document.getElementById("app-title").textContent = `${state.meta.candidate_name}'s Job Finder`;
-    }
+    document.getElementById("app-title").textContent = "Elvi Job Finder";
 
     const updatedEl = document.getElementById("last-updated");
     if (state.meta.generated_at) {
@@ -1018,7 +1327,6 @@ async function init() {
       updatedEl.textContent = `${state.jobs.length} jobs loaded`;
     }
 
-    // First-ever visit: seed seenIds so subsequent visits highlight newly arrived jobs
     if (!state.hasSeenHistory && state.jobs.length) {
       for (const j of state.jobs) state.seenIds.add(j.id);
       saveSeen();
@@ -1028,7 +1336,6 @@ async function init() {
     renderPresets();
     renderAll();
 
-    // Auto-sync silently if user already entered a sync code
     if (state.prefs.syncCode && state.prefs.syncCode.length >= 6) {
       pullAndMergeFromCloud(true);
     }

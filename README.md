@@ -1,6 +1,6 @@
-# Malaysia Job Finder (RM 0 / Free Edition)
+# Elvi Job Finder (RM 0 / Free Edition)
 
-A zero-cost personal job aggregator and static web dashboard that pulls relevant Malaysia job listings from **LinkedIn**, **Indeed Malaysia**, **Google Jobs**, **Hiredly**, and **JobStreet** (plus optional **Gmail Alerts** for JobStreet, MyFutureJobs, RiceBowl, Maukerja, and Glints), deduplicates them, and publishes a clean mobile-friendly web UI via **GitHub Pages**.
+A zero-cost personal **Kuala Lumpur & Selangor** job finder and web app pulling relevant listings from **LinkedIn**, **Indeed Malaysia**, **Hiredly**, **Google Jobs**, and **JobStreet / MyFutureJobs / RiceBowl / Maukerja** (via zero-block Gmail Alerts), deployed automatically to Cloudflare Workers.
 
 ---
 
@@ -56,10 +56,11 @@ Edit [`config.yaml`](config.yaml) anytime:
 
 ## Optional Free Upgrades (Whenever You Want)
 
-1. **100% Reliable JobStreet / MyFutureJobs / RiceBowl via Gmail Alerts (Zero Scraping Blocks)**
-   - JobStreet sometimes blocks cloud IPs on GitHub Actions.
-   - Set up free saved-search email alerts on JobStreet, LinkedIn, MyFutureJobs, and RiceBowl → auto-label them `JobAlerts` in Gmail.
-   - Set `sources.gmail_alerts.enabled: true` in `config.yaml` and add `GMAIL_ADDRESS` and `GMAIL_APP_PASSWORD` in GitHub **Settings → Secrets and variables → Actions**.
+1. **Unlock JobStreet, MyFutureJobs & RiceBowl via Gmail Alerts (Zero Scraping Blocks — Already Enabled in `config.yaml`)**
+   - Subscribe to free saved-search email alerts (location: Kuala Lumpur / Selangor) on **JobStreet**, **MyFutureJobs**, **RiceBowl**, and **Maukerja**.
+   - In Gmail, create a filter that applies the label **`JobAlerts`** to those alert emails (and optionally skips the Inbox to keep email tidy).
+   - Create a Google **App Password** (Google Account → Security → 2-Step Verification → App passwords).
+   - Add **`GMAIL_ADDRESS`** and **`GMAIL_APP_PASSWORD`** under GitHub **Settings → Secrets and variables → Actions** — every 4 hours, GitHub Actions will automatically import those listings into the web app!
 2. **Free AI Match Summaries (Gemini Flash Free Tier)**
    - Get a free key from Google AI Studio and save it as `GEMINI_API_KEY` in GitHub Actions Secrets.
 3. **Optional Phone ↔ Laptop Tracker Sync (Cloudflare KV Free Tier)**

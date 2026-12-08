@@ -39,19 +39,19 @@ sources:
   jobstreet: true
   hiredly: true
 
-  # Optional: Zero-block Gmail Alert ingestion (for LinkedIn, JobStreet,
-  # MyFutureJobs, RiceBowl, Maukerja email alerts).
-  # Set enabled: true and add GMAIL_ADDRESS + GMAIL_APP_PASSWORD in GitHub Secrets.
+  # Zero-block Gmail Alert ingestion for JobStreet, MyFutureJobs, RiceBowl,
+  # Maukerja, Glints, LinkedIn, and Hiredly email alerts.
+  # Automatically skips cleanly until GMAIL_ADDRESS + GMAIL_APP_PASSWORD are added to GitHub Secrets.
   gmail_alerts:
-    enabled: false
+    enabled: true
     imap_host: "imap.gmail.com"
     label: "JobAlerts"
-    max_emails: 30
+    max_emails: 40
 
 # Optional target profile — fill in whenever you're ready!
 # Even if left empty, jobs are still collected, deduplicated, and shown in the web UI.
 profile:
-  candidate_name: ""
+  candidate_name: "Elvi"
   target_roles: []          # e.g. ["Product Manager", "Business Analyst"]
   preferred_locations:      # Boosts score when matched
     - "Kuala Lumpur"
