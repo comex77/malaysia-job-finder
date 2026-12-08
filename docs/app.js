@@ -453,12 +453,18 @@ function updateCounts() {
 function populateSourceFilter() {
   const select = document.getElementById("source-filter");
   const prev = select.value;
-  const sources = Array.from(new Set(state.jobs.map((j) => j.source))).sort();
-  select.innerHTML = '<option value="all">All sources</option>';
+  const counts = {};
+  for (const job of state.jobs) {
+    const st = getJobTrack(job.id).status;
+    if (st === "hidden") continue;
+    counts[job.source] = (counts[job.source] || 0) + 1;
+  }
+  const sources = Object.keys(counts).sort();
+  select.innerHTML = `<option value="all">All sources (${state.jobs.length})</option>`;
   for (const src of sources) {
     const opt = document.createElement("option");
     opt.value = src;
-    opt.textContent = formatSource(src);
+    opt.textContent = `${formatSource(src)} (${counts[src]})`;
     select.appendChild(opt);
   }
   if (sources.includes(prev)) select.value = prev;
@@ -975,11 +981,17 @@ async function runLiveSearch(query) {
       .map(([k, v]) => `${formatSource(k)}: ${v}`)
       .join(", ");
 
+    const liStatus = data.sources_status?.linkedin;
+    const liNote =
+      typeof liStatus === "string" && liStatus.includes("429")
+        ? " · LinkedIn temporarily rate-limited live search (LinkedIn jobs still refresh via 4-hour sync)"
+        : "";
+
     const cacheNote = data.cached ? " (cached <5m)" : "";
     setLiveStatus(
       `Live search for "${trimmed}" found ${incoming.length} KL & Selangor jobs (${added} new${
         breakdown ? ` · ${breakdown}` : ""
-      })${cacheNote}.`
+      })${cacheNote}${liNote}.`
     );
   } catch (err) {
     setLiveStatus(`Live search failed: ${err.message}`, true);

@@ -5,6 +5,16 @@ Every update pushed to GitHub is logged here chronologically.
 
 ---
 
+## [1.5.1] — 2026-12-08
+
+### Fixed
+- **LinkedIn Visibility & Live Search Reliability** (`functions/api/search.js`, `src/scoring.py`, `docs/app.js`):
+  - Switched live LinkedIn search to query `my.linkedin.com/jobs/search` first (with `my.linkedin.com/jobs-guest` fallback) to avoid `HTTP 429` throttling and pull up to 25 KL & Selangor LinkedIn jobs per query.
+  - Balanced cross-board relevance scoring so LinkedIn jobs (which omit salary/description until clicked) rank fairly alongside Indeed MY and Hiredly instead of being buried near the bottom.
+  - Added live per-source counts in the source filter dropdown (e.g., `LinkedIn (10)`, `Indeed MY (41)`, `Hiredly (15)`) and clear rate-limit status notices.
+
+---
+
 ## [1.5.0] — 2026-12-08
 
 ### Added

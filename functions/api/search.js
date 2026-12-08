@@ -164,14 +164,21 @@ function scoreLiveJob(job, query) {
   }
 
   if (job.salary_text) {
-    score += 6;
+    score += 3;
     reasons.push("Salary listed");
   }
   if (job.description && job.description.length > 120) {
-    score += 6;
+    score += 2;
+  }
+  if (job.posted_at) {
+    const days = (Date.now() - new Date(`${job.posted_at}T00:00:00`).getTime()) / (1000 * 60 * 60 * 24);
+    if (!Number.isNaN(days) && days <= 3) {
+      score += 4;
+      reasons.push("Posted recently");
+    }
   }
   if (job.work_mode === "remote" || job.work_mode === "hybrid") {
-    score += 6;
+    score += 5;
     reasons.push(`${job.work_mode.charAt(0).toUpperCase() + job.work_mode.slice(1)} option`);
   }
 
@@ -299,17 +306,36 @@ export async function fetchHiredlyLive(query) {
 }
 
 export async function fetchLinkedInLive(query) {
-  const url =
-    `https://www.linkedin.com/jobs-guest/jobs/api/seeMoreJobPostings/search` +
-    `?keywords=${encodeURIComponent(query)}` +
-    `&location=${encodeURIComponent("Kuala Lumpur, Malaysia")}` +
-    `&f_TPR=r604800&start=0`;
+  const encodedQ = encodeURIComponent(query);
+  const encodedLoc = encodeURIComponent("Kuala Lumpur, Malaysia");
+  const candidateUrls = [
+    `https://my.linkedin.com/jobs/search?keywords=${encodedQ}&location=${encodedLoc}&f_TPR=r604800`,
+    `https://my.linkedin.com/jobs-guest/jobs/api/seeMoreJobPostings/search?keywords=${encodedQ}&location=${encodedLoc}&f_TPR=r604800&start=0`,
+  ];
 
-  const resp = await fetch(url, {
-    headers: { ...BROWSER_HEADERS, Accept: "text/html,application/xhtml+xml" },
-  });
-  if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-  const html = await resp.text();
+  let html = "";
+  let lastStatus = 0;
+  for (const url of candidateUrls) {
+    const resp = await fetch(url, {
+      headers: {
+        ...BROWSER_HEADERS,
+        Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+      },
+    });
+    lastStatus = resp.status;
+    if (resp.ok) {
+      const text = await resp.text();
+      if (text.includes("base-card ")) {
+        html = text;
+        break;
+      }
+    }
+  }
+
+  if (!html) {
+    throw new Error(`HTTP ${lastStatus || 429}`);
+  }
+
   const chunks = html.split('<div class="base-card ').slice(1);
   const nowIso = new Date().toISOString();
   const jobs = [];
@@ -362,6 +388,7 @@ export async function fetchLinkedInLive(query) {
         query
       )
     );
+    if (jobs.length >= 25) break;
   }
   return jobs;
 }

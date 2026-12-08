@@ -200,7 +200,7 @@ def score_job_rules(job: Job, profile: ProfileConfig) -> Job:
 
     # 6. Salary transparency & MYR floor
     if job.salary_min or job.salary_max:
-        score += 6
+        score += 3
         if profile.min_salary_myr:
             top_sal = job.salary_max or job.salary_min or 0
             if top_sal >= profile.min_salary_myr:
@@ -212,16 +212,19 @@ def score_job_rules(job: Job, profile: ProfileConfig) -> Job:
         else:
             reasons.append("Salary listed")
 
-    # 7. Listing completeness bonus (helpful when profile is empty)
+    # 7. Listing completeness & freshness bonus (helpful when profile is empty)
     if not profile.has_preferences():
         if job.description and len(job.description) > 120:
-            score += 6
+            score += 2
         if job.work_mode in ("remote", "hybrid"):
-            score += 6
+            score += 5
             reasons.append(f"{job.work_mode.title()} option")
         if job.query and any(tok in title_low for tok in job.query.lower().split() if len(tok) >= 3):
             score += 12
             reasons.append(f"Matches search '{job.query}'")
+        if job.posted_at:
+            score += 4
+            reasons.append("Recently posted")
 
     for flag in detect_malaysia_red_flags(job):
         if flag not in red_flags:
