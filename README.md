@@ -30,19 +30,18 @@ python -m http.server -d docs 8000
 
 ---
 
-## Deploy Free on Cloudflare Workers & Static Assets (Recommended — RM 0)
+## Auto-Deploy Free to Cloudflare Workers from GitHub Actions (Recommended — RM 0)
 
-Cloudflare Workers (with Static Assets) gives you unlimited free static asset bandwidth, 100k free live-search API requests/day, supports **private** GitHub repos for free, and auto-redeploys every time GitHub Actions updates `docs/data/jobs.json`.
+GitHub Actions deploys automatically on **every push to `main`** ([deploy-cloudflare.yml](.github/workflows/deploy-cloudflare.yml)) and after **every 4-hour job refresh** ([daily-jobs.yml](.github/workflows/daily-jobs.yml)):
 
-1. Open the [Cloudflare Dashboard](https://dash.cloudflare.com/) → **Workers & Pages** → **Create** → **Import a repository**.
-2. Select **`comex77/malaysia-job-finder`** (`wrangler.jsonc` and `worker.js` are already configured in the repo).
-3. Keep the default deploy command (`npx wrangler deploy`) and click **Deploy**.
-4. Your app will be live on `*.workers.dev` (or your custom domain):
-   - **Live Search Anytime**: Type any job title and click **Search Live** (or press Enter) to pull fresh Kuala Lumpur & Selangor jobs on demand via `worker.js` → `/api/search` (5-minute edge cache).
-   - **Automatic Background Refresh**: [daily-jobs.yml](.github/workflows/daily-jobs.yml) runs **every 4 hours** (8 AM, 12 PM, 4 PM, 8 PM, 12 AM, 4 AM MYT) and updates `docs/data/jobs.json`.
-   - `docs/_headers` is included so Cloudflare never serves a stale cached copy of `data/jobs.json`.
+1. In Cloudflare → **My Profile → API Tokens → Create Token** → use the **Edit Cloudflare Workers** template → copy the token.
+2. Copy your **Account ID** from the Cloudflare Dashboard URL (`dash.cloudflare.com/<ACCOUNT_ID>/...`) or right sidebar under **Workers & Pages**.
+3. In your GitHub repo (`comex77/malaysia-job-finder`) → **Settings → Secrets and variables → Actions → New repository secret**, add:
+   - `CLOUDFLARE_API_TOKEN`
+   - `CLOUDFLARE_ACCOUNT_ID`
+4. Open the **Actions** tab → **Deploy to Cloudflare Workers** → **Run workflow** once (every future push and 4-hour job refresh will deploy automatically!).
 
-> **Tip:** Since Cloudflare deploys private repos on the free tier, you can switch this GitHub repo to **Private** anytime under **Settings → General → Danger Zone**.
+> **Tip:** Since Cloudflare Workers deploys private repos on the free tier, you can switch this GitHub repo to **Private** anytime under **Settings → General → Danger Zone**.
 
 ---
 
