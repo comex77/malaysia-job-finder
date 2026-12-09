@@ -35,10 +35,11 @@ sources:
   google_jobs: true
   glassdoor: false
 
-  # Dedicated Malaysia job board scrapers
+  # Dedicated Malaysia job board & recruiter scrapers
   jobstreet: true
   hiredly: true
   talentvis: true
+  recruiters: true          # Randstad, Michael Page, Ambition, JAC Recruitment, Hays, Monroe Consulting
 
   # Zero-block Gmail Alert ingestion for JobStreet, MyFutureJobs, RiceBowl,
   # Maukerja, Glints, LinkedIn, and Hiredly email alerts.

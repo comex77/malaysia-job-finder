@@ -12,6 +12,12 @@ from src.scoring import filter_and_score_jobs
 from src.scrapers.gmail_alerts import extract_jobs_from_alert_html
 from src.scrapers.hiredly_scraper import parse_hiredly_html
 from src.scrapers.jobstreet_scraper import parse_jobstreet_api_payload
+from src.scrapers.recruiters_scraper import (
+    parse_hays_html,
+    parse_michaelpage_html,
+    parse_randstad_html,
+    parse_venn_recruiter_html,
+)
 from src.scrapers.talentvis_scraper import parse_talentvis_payload
 from src.storage import JobStore, deduplicate_batch
 
@@ -279,6 +285,70 @@ class PipelineTests(unittest.TestCase):
         filtered = filter_and_score_jobs(jobs, cfg, skip_ai=True)
         self.assertEqual(len(filtered), 1)
         self.assertEqual(filtered[0].title, "Assistant HR Manager")
+
+    def test_malaysia_recruiters_parsers(self) -> None:
+        randstad_html = """
+        <ul><li class="cards__item">
+          <div class="cards__header"><h3 class="cards__title">
+            <a href="/jobs/finance-manager_kuala-lumpur_123/" class="cards__link">finance manager</a>
+          </h3></div>
+          <ul class="cards__meta">
+            <li class="cards__meta-item">kuala lumpur, wilayah persekutuan</li>
+            <li class="cards__meta-item">permanent</li>
+            <li class="cards__meta-item">RM9,000 - RM11,000 per month</li>
+          </ul>
+          <div class="cards__description">Hybrid corporate finance role in KL.</div>
+        </li></ul>
+        """
+        r_jobs = parse_randstad_html(randstad_html, query="finance manager")
+        self.assertEqual(len(r_jobs), 1)
+        self.assertEqual(r_jobs[0].source, "randstad")
+        self.assertEqual(r_jobs[0].salary_min, 9000)
+        self.assertEqual(r_jobs[0].location, "Kuala Lumpur, Malaysia")
+
+        mp_html = """
+        <div class="job-tile search-job-tile">
+          <div class="job-title"><h3><a href="/job-detail/hr-bp/ref/1">HR Business Partner</a></h3></div>
+          <div class="job-location">Selangor</div>
+          <div class="job-contract-type">Permanent</div>
+          <div class="job-salary">MYR 8,000 - MYR 10,000</div>
+          <div class="job-summary">Lead HR initiatives in Petaling Jaya.</div>
+        </div>
+        """
+        mp_jobs = parse_michaelpage_html(mp_html, query="hr")
+        self.assertEqual(len(mp_jobs), 1)
+        self.assertEqual(mp_jobs[0].source, "michaelpage")
+        self.assertEqual(mp_jobs[0].location, "Selangor, Malaysia")
+
+        venn_html = """
+        <ul><li class="job-result-item">
+          <div class="job-title"><a href="/job/pm-kl-1">Project Manager - ERP</a></div>
+          <ul class="job-info">
+            <li class="results-job-location">Kuala Lumpur</li>
+            <li class="results-salary">MYR 120,000 - 144,000 (Annual)</li>
+            <li class="results-posted-at">Posted 2 hours ago</li>
+          </ul>
+          <p class="job-description">ERP implementation in KLCC.</p>
+        </li></ul>
+        """
+        amb_jobs = parse_venn_recruiter_html(venn_html, "project manager", "ambition", "Ambition Malaysia", "https://www.ambition.com.my")
+        self.assertEqual(len(amb_jobs), 1)
+        self.assertEqual(amb_jobs[0].salary_min, 10000)
+        self.assertEqual(amb_jobs[0].salary_max, 12000)
+
+        hays_html = """
+        <div class="job-container">
+          <div class="job-descp">
+            <h3><a id="gtm_job_redirecttodetail" href="https://www.hays.com.my/job-detail/afm_1?q=x">Assistant Finance Manager</a></h3>
+            <p>Assistant Finance Manager - Up to RM8500 in Kuala Lumpur</p>
+          </div>
+          <p class="location"><span>Kuala Lumpur</span></p>
+        </div>
+        """
+        hays_jobs = parse_hays_html(hays_html, query="finance manager")
+        self.assertEqual(len(hays_jobs), 1)
+        self.assertEqual(hays_jobs[0].source, "hays")
+        self.assertEqual(hays_jobs[0].salary_max, 8500)
 
 
 if __name__ == "__main__":

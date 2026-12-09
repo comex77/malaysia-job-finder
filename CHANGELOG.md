@@ -5,6 +5,22 @@ Every update pushed to GitHub is logged here chronologically.
 
 ---
 
+## [1.7.0] — 2026-12-08
+
+### Added
+- **Expanded to All Accessible Malaysia Recruitment Agency Portals** (`functions/api/recruiters.js`, `src/scrapers/recruiters_scraper.py`, `functions/api/search.js`, `config.yaml`, `src/main.py`):
+  - Added live on-demand search and 4-hour background scraping across **6 more major Malaysia recruiters** (now **7 recruiters total** including Talentvis):
+    - **Randstad Malaysia** (`randstad.com.my`)
+    - **Michael Page Malaysia** (`michaelpage.com.my`)
+    - **Ambition Malaysia** (`ambition.com.my`)
+    - **JAC Recruitment Malaysia** (`jac-recruitment.my`)
+    - **Hays Malaysia** (`hays.com.my`)
+    - **Monroe Consulting Malaysia** (`monroeconsulting.com`)
+  - All recruiter fetchers run in parallel with 6.5s per-source timeout guards, normalize monthly/annual MYR salaries, parse relative posting dates, and filter strictly to **Kuala Lumpur & Selangor**.
+  - Added friendly recruiter source labels in `docs/app.js` and unit test coverage (`tests/test_pipeline.py`, 11/11 passing).
+
+---
+
 ## [1.6.0] — 2026-12-08
 
 ### Added

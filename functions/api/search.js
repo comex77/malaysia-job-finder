@@ -1,4 +1,5 @@
 import { detectMalaysiaRedFlags } from "./job-detail.js";
+import { fetchAllRecruitersLive } from "./recruiters.js";
 
 /**
  * Cloudflare Pages Function: GET /api/search?q=<keyword>
@@ -623,10 +624,13 @@ function dedupJobs(jobs) {
 }
 
 export async function runLiveSearch(query) {
-  const [hiredlyRes, linkedinRes, talentvisRes, jobstreetRes] = await Promise.allSettled([
+  const helpers = { parseSalaryMyr, makeDedupId, inferWorkMode, scoreLiveJob };
+
+  const [hiredlyRes, linkedinRes, talentvisRes, recruitersRes, jobstreetRes] = await Promise.allSettled([
     fetchHiredlyLive(query),
     fetchLinkedInLive(query),
     fetchTalentvisLive(query),
+    fetchAllRecruitersLive(query, helpers),
     fetchJobStreetLive(query),
   ]);
 
@@ -645,6 +649,11 @@ export async function runLiveSearch(query) {
     } else {
       sourcesStatus[name] = res.reason?.message || "unavailable";
     }
+  }
+
+  if (recruitersRes.status === "fulfilled") {
+    Object.assign(sourcesStatus, recruitersRes.value.status);
+    combined.push(...recruitersRes.value.jobs);
   }
 
   return {

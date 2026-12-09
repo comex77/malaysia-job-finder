@@ -38,6 +38,7 @@ class SourcesConfig:
     jobstreet: bool = True
     hiredly: bool = True
     talentvis: bool = True
+    recruiters: bool = True
     gmail_alerts: GmailAlertsConfig = field(default_factory=GmailAlertsConfig)
 
 
@@ -145,6 +146,7 @@ def load_config(path: str | Path = "config.yaml") -> AppConfig:
             jobstreet=bool(sources_raw.get("jobstreet", True)),
             hiredly=bool(sources_raw.get("hiredly", True)),
             talentvis=bool(sources_raw.get("talentvis", True)),
+            recruiters=bool(sources_raw.get("recruiters", True)),
             gmail_alerts=GmailAlertsConfig(
                 enabled=bool(gmail_raw.get("enabled", False)),
                 imap_host=str(gmail_raw.get("imap_host") or "imap.gmail.com"),
