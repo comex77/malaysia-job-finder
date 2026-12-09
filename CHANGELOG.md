@@ -5,6 +5,16 @@ Every update pushed to GitHub is logged here chronologically.
 
 ---
 
+## [1.6.0] — 2026-12-08
+
+### Added
+- **Talentvis Malaysia Integration** (`src/scrapers/talentvis_scraper.py`, `functions/api/search.js`, `config.yaml`, `src/main.py`):
+  - Added live and scheduled pulling from Talentvis Malaysia's public JSON API (`https://talentvis.com/site/job-lists?country=2`) with clean HTML-to-text responsibilities/requirements, normalized RM salary ranges, real posted-date parsing, and Kuala Lumpur & Selangor filtering (excluding explicit out-of-state postings like Penang/Johor).
+  - Added `Talentvis` source label and year-aware date formatting (`Jun 2023`, etc.) in `docs/app.js`, plus mild staleness balancing so fresh 2026 jobs rank above older postings.
+  - Added unit test `test_talentvis_api_parser` (`tests/test_pipeline.py`, 10/10 passing).
+
+---
+
 ## [1.5.1] — 2026-12-08
 
 ### Fixed

@@ -12,6 +12,7 @@ from src.scrapers.gmail_alerts import fetch_gmail_alert_jobs
 from src.scrapers.hiredly_scraper import fetch_hiredly_jobs
 from src.scrapers.jobspy_scraper import fetch_jobspy_jobs
 from src.scrapers.jobstreet_scraper import fetch_jobstreet_jobs
+from src.scrapers.talentvis_scraper import fetch_talentvis_jobs
 from src.storage import JobStore, deduplicate_batch
 
 logging.basicConfig(
@@ -37,6 +38,7 @@ def run_pipeline(config_path: str | Path = "config.yaml", skip_ai: bool = False)
     fetchers = [
         ("jobspy", fetch_jobspy_jobs),
         ("hiredly", fetch_hiredly_jobs),
+        ("talentvis", fetch_talentvis_jobs),
         ("jobstreet", fetch_jobstreet_jobs),
         ("gmail_alerts", fetch_gmail_alert_jobs),
     ]

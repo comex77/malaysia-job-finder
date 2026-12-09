@@ -175,6 +175,8 @@ function scoreLiveJob(job, query) {
     if (!Number.isNaN(days) && days <= 3) {
       score += 4;
       reasons.push("Posted recently");
+    } else if (!Number.isNaN(days) && days > 180) {
+      score -= 12;
     }
   }
   if (job.work_mode === "remote" || job.work_mode === "hybrid") {
@@ -467,6 +469,131 @@ export async function fetchJobStreetLive(query) {
   return jobs;
 }
 
+const TALENTVIS_OUT_OF_AREA_RE =
+  /\b(penang|pulau pinang|george town|bayan lepas|butterworth|johor bahru|johor|iskandar puteri|ipoh|perak|melaka|malacca|sabah|kota kinabalu|sarawak|kuching|miri|kuantan|pahang|kedah|alor setar|kulim)\b/i;
+
+function parseTalentvisDate(raw) {
+  const head = String(raw || "").split(" - ")[0].trim();
+  const m = head.match(/([A-Za-z]{3,9}\s+\d{1,2},\s+\d{4})/);
+  if (!m) return "";
+  const dt = new Date(m[1]);
+  return Number.isNaN(dt.getTime()) ? "" : dt.toISOString().slice(0, 10);
+}
+
+function htmlToLines(rawHtml) {
+  return decodeHtml(
+    String(rawHtml || "")
+      .replace(/<\s*br\s*\/?>/gi, "\n")
+      .replace(/<\/\s*(p|div|li|h[1-6])\s*>/gi, "\n")
+      .replace(/<\s*li[^>]*>/gi, "• ")
+      .replace(/<[^>]+>/g, "")
+  )
+    .replace(/[ \t]+\n/g, "\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}
+
+export async function fetchTalentvisLive(query) {
+  const params = new URLSearchParams({
+    q: query,
+    offset: "0",
+    sortDescending: "1",
+    country: "2", // Malaysia
+  });
+  const resp = await fetch(`https://talentvis.com/site/job-lists?${params}`, {
+    headers: { ...BROWSER_HEADERS, Accept: "application/json, text/plain, */*" },
+  });
+  if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+  const payload = await resp.json();
+  const items = payload?.data || [];
+  const nowIso = new Date().toISOString();
+  const jobs = [];
+
+  for (const item of items) {
+    const title = String(item?.job_title || "").trim();
+    const idHashed = String(item?.idHashed || "").trim();
+    if (!title || !idHashed) continue;
+    if (/\bintern(ship)?\b/i.test(title)) continue;
+    if (item?.country?.name && String(item.country.name).toLowerCase() !== "malaysia") continue;
+
+    const desc = htmlToLines(item?.description || "");
+    const respText = htmlToLines(item?.responsibilities || "");
+    const reqText = htmlToLines(item?.requirement || "");
+    const fullDesc = [
+      desc,
+      respText ? `Responsibilities:\n${respText}` : "",
+      reqText ? `Requirements:\n${reqText}` : "",
+    ]
+      .filter(Boolean)
+      .join("\n\n");
+
+    const blob = `${title}\n${fullDesc}`;
+    if (!isKlOrSelangor(blob) && TALENTVIS_OUT_OF_AREA_RE.test(blob)) continue;
+    const location = /\b(kuala lumpur|klcc|bangsar|mont kiara|cheras|mid valley|kl sentral)\b/i.test(blob)
+      ? "Kuala Lumpur, Malaysia"
+      : /\b(selangor|petaling jaya|subang|shah alam|puchong|cyberjaya|damansara|klang|ampang|kajang|bangi|sunway)\b/i.test(blob)
+      ? "Selangor, Malaysia"
+      : "Kuala Lumpur / Selangor, Malaysia";
+
+    const rawNums = [item?.salary_from, item?.salary_to]
+      .map((v) => Math.round(Number(String(v || "").replace(/,/g, ""))))
+      .filter((n) => !Number.isNaN(n) && n >= 500);
+    const salaryMin = rawNums.length ? Math.min(...rawNums) : null;
+    const salaryMax = rawNums.length ? Math.max(...rawNums) : null;
+    const salaryText =
+      salaryMin && salaryMax
+        ? salaryMin === salaryMax
+          ? `RM ${salaryMin.toLocaleString("en-MY")}/mo`
+          : `RM ${salaryMin.toLocaleString("en-MY")} – RM ${salaryMax.toLocaleString("en-MY")}/mo`
+        : "";
+
+    const rawDetail = String(item?.url_detail || "").trim();
+    const jobUrl = rawDetail.startsWith("http")
+      ? rawDetail
+      : rawDetail.startsWith("/")
+      ? `https://talentvis.com${rawDetail}`
+      : `https://talentvis.com/en/jobs/${idHashed}`;
+
+    const skills = Array.isArray(item?.category_detail)
+      ? item.category_detail.map((s) => String(s).trim()).filter(Boolean).slice(0, 8)
+      : [];
+
+    jobs.push(
+      scoreLiveJob(
+        {
+          id: makeDedupId(title, `Talentvis-${idHashed.slice(0, 6)}`, jobUrl),
+          title,
+          company: "Talentvis Malaysia",
+          location,
+          url: jobUrl,
+          source: "talentvis",
+          description: fullDesc,
+          summary: desc.slice(0, 280),
+          salary_min: salaryMin,
+          salary_max: salaryMax,
+          salary_text: salaryText,
+          job_type: String(item?.type_text || "Full-Time").trim(),
+          work_mode: inferWorkMode(blob),
+          posted_at: parseTalentvisDate(item?.posted),
+          first_seen_at: nowIso,
+          scraped_at: nowIso,
+          query,
+          skills,
+          extra_sources: [],
+          score: 50,
+          ai_score: null,
+          match_reasons: [],
+          red_flags: [],
+          live: true,
+        },
+        query
+      )
+    );
+    if (jobs.length >= 15) break;
+  }
+  return jobs;
+}
+
 function dedupJobs(jobs) {
   const map = new Map();
   for (const job of jobs) {
@@ -496,9 +623,10 @@ function dedupJobs(jobs) {
 }
 
 export async function runLiveSearch(query) {
-  const [hiredlyRes, linkedinRes, jobstreetRes] = await Promise.allSettled([
+  const [hiredlyRes, linkedinRes, talentvisRes, jobstreetRes] = await Promise.allSettled([
     fetchHiredlyLive(query),
     fetchLinkedInLive(query),
+    fetchTalentvisLive(query),
     fetchJobStreetLive(query),
   ]);
 
@@ -508,6 +636,7 @@ export async function runLiveSearch(query) {
   for (const [name, res] of [
     ["hiredly", hiredlyRes],
     ["linkedin", linkedinRes],
+    ["talentvis", talentvisRes],
     ["jobstreet", jobstreetRes],
   ]) {
     if (res.status === "fulfilled") {

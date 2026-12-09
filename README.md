@@ -1,6 +1,6 @@
 # Elvi Job Finder (RM 0 / Free Edition)
 
-A zero-cost personal **Kuala Lumpur & Selangor** job finder and web app pulling relevant listings from **LinkedIn**, **Indeed Malaysia**, **Hiredly**, **Google Jobs**, and **JobStreet / MyFutureJobs / RiceBowl / Maukerja** (via zero-block Gmail Alerts), deployed automatically to Cloudflare Workers.
+A zero-cost personal **Kuala Lumpur & Selangor** job finder and web app pulling relevant listings from **LinkedIn**, **Indeed Malaysia**, **Hiredly**, **Talentvis**, **Google Jobs**, and **JobStreet / MyFutureJobs / RiceBowl / Maukerja** (via zero-block Gmail Alerts), deployed automatically to Cloudflare Workers.
 
 ---
 

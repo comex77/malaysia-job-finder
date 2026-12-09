@@ -21,6 +21,7 @@ const SOURCE_LABELS = {
   glassdoor: "Glassdoor",
   jobstreet: "JobStreet",
   hiredly: "Hiredly",
+  talentvis: "Talentvis",
   linkedin_alert: "LinkedIn Alert",
   jobstreet_alert: "JobStreet Alert",
   hiredly_alert: "Hiredly Alert",
@@ -215,6 +216,9 @@ function formatRelativeDate(dateStr) {
   if (diffDays <= 0) return "Today";
   if (diffDays === 1) return "1d ago";
   if (diffDays < 14) return `${diffDays}d ago`;
+  if (diffDays > 180) {
+    return parsed.toLocaleDateString("en-MY", { month: "short", year: "numeric" });
+  }
   return parsed.toLocaleDateString("en-MY", { day: "numeric", month: "short" });
 }
 

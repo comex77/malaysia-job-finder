@@ -38,6 +38,7 @@ sources:
   # Dedicated Malaysia job board scrapers
   jobstreet: true
   hiredly: true
+  talentvis: true
 
   # Zero-block Gmail Alert ingestion for JobStreet, MyFutureJobs, RiceBowl,
   # Maukerja, Glints, LinkedIn, and Hiredly email alerts.

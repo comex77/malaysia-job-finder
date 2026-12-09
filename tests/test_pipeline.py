@@ -12,6 +12,7 @@ from src.scoring import filter_and_score_jobs
 from src.scrapers.gmail_alerts import extract_jobs_from_alert_html
 from src.scrapers.hiredly_scraper import parse_hiredly_html
 from src.scrapers.jobstreet_scraper import parse_jobstreet_api_payload
+from src.scrapers.talentvis_scraper import parse_talentvis_payload
 from src.storage import JobStore, deduplicate_batch
 
 
@@ -234,6 +235,50 @@ class PipelineTests(unittest.TestCase):
         self.assertIn("Recruitment agency", flags)
         self.assertIn("6-day / shift work", flags)
         self.assertIn("Own transport required", flags)
+
+    def test_talentvis_api_parser(self) -> None:
+        payload = {
+            "data": [
+                {
+                    "idHashed": "abc123XYZ",
+                    "job_title": "Assistant HR Manager",
+                    "description": "<p>Hybrid role based in Petaling Jaya.</p>",
+                    "responsibilities": "<p>• Manage recruitment</p>",
+                    "requirement": "<p>3+ years HR experience</p>",
+                    "type_text": "Permanent",
+                    "category_detail": ["Human Resources"],
+                    "country": {"id": "2", "name": "Malaysia", "currency": "RM"},
+                    "salary_from": "6500",
+                    "salary_to": "5000",  # Intentionally reversed like live Talentvis data
+                    "posted": "Jul 12, 2025, 2:10:29 AM - a year ago",
+                    "url_detail": "/en/jobs/abc123XYZ",
+                },
+                {
+                    "idHashed": "penang999",
+                    "job_title": "Plant Engineer - Penang",
+                    "description": "<p>Located in Bayan Lepas, Penang.</p>",
+                    "country": {"id": "2", "name": "Malaysia", "currency": "RM"},
+                    "salary_from": "4000",
+                    "salary_to": "5500",
+                    "posted": "Jul 12, 2025, 2:10:29 AM - a year ago",
+                    "url_detail": "/en/jobs/penang999",
+                },
+            ]
+        }
+        jobs = parse_talentvis_payload(payload, query="manager")
+        self.assertEqual(len(jobs), 2)
+        self.assertEqual(jobs[0].source, "talentvis")
+        self.assertEqual((jobs[0].salary_min, jobs[0].salary_max), (5000, 6500))
+        self.assertEqual(jobs[0].posted_at, "2025-07-12")
+        self.assertEqual(jobs[0].location, "Selangor, Malaysia")
+        self.assertEqual(jobs[0].work_mode, "hybrid")
+        self.assertEqual(jobs[0].url, "https://talentvis.com/en/jobs/abc123XYZ")
+
+        cfg = AppConfig()
+        cfg.search.allowed_locations = ["Kuala Lumpur", "Selangor"]
+        filtered = filter_and_score_jobs(jobs, cfg, skip_ai=True)
+        self.assertEqual(len(filtered), 1)
+        self.assertEqual(filtered[0].title, "Assistant HR Manager")
 
 
 if __name__ == "__main__":
